@@ -13,6 +13,9 @@ use Livewire\Component;
 
 class PaymentMethods extends Component
 {
+    /** Types de compte qu'un mode marchand peut créditer : encaisse (actif) ou carte de crédit d'entreprise (passif). */
+    private const MERCHANT_ACCOUNT_TYPES = [LedgerAccountType::Asset->value, LedgerAccountType::Liability->value];
+
     public bool $showModal = false;
 
     public ?int $editingId = null;
@@ -30,6 +33,9 @@ class PaymentMethods extends Component
     public ?int $editingMerchantId = null;
 
     public string $merchantName = '';
+
+    /** Compte crédité par les paiements aux fournisseurs faits avec ce mode (encaisse ou carte de crédit d'entreprise). */
+    public string $merchantLedgerAccountId = '';
 
     public function openCreate(): void
     {
@@ -112,6 +118,7 @@ class PaymentMethods extends Component
         $this->authorize('payment_methods.create');
 
         $this->reset(['editingMerchantId', 'merchantName']);
+        $this->merchantLedgerAccountId = (string) LedgerAccount::forKey(LedgerAccount::CASH_CAD)->id;
         $this->resetValidation();
         $this->showMerchantModal = true;
     }
@@ -122,6 +129,7 @@ class PaymentMethods extends Component
 
         $this->editingMerchantId = $merchant->id;
         $this->merchantName = $merchant->name;
+        $this->merchantLedgerAccountId = (string) $merchant->cashAccount()->id;
         $this->resetValidation();
         $this->showMerchantModal = true;
     }
@@ -146,18 +154,21 @@ class PaymentMethods extends Component
 
         $this->validate([
             'merchantName' => ['required', 'string', 'max:255', Rule::unique('merchant_payment_methods', 'name')->ignore($this->editingMerchantId)],
+            'merchantLedgerAccountId' => ['required', 'integer', Rule::exists('ledger_accounts', 'id')->whereIn('type', self::MERCHANT_ACCOUNT_TYPES)],
         ]);
 
+        $attributes = ['name' => $this->merchantName, 'ledger_account_id' => (int) $this->merchantLedgerAccountId];
+
         if ($this->editingMerchantId) {
-            MerchantPaymentMethod::findOrFail($this->editingMerchantId)->update(['name' => $this->merchantName]);
+            MerchantPaymentMethod::findOrFail($this->editingMerchantId)->update($attributes);
             Flux::toast(text: __('Méthode marchande mise à jour.'), variant: 'success');
         } else {
-            MerchantPaymentMethod::create(['name' => $this->merchantName, 'is_active' => true]);
+            MerchantPaymentMethod::create([...$attributes, 'is_active' => true]);
             Flux::toast(text: __('Méthode marchande créée.'), variant: 'success');
         }
 
         $this->showMerchantModal = false;
-        $this->reset(['editingMerchantId', 'merchantName']);
+        $this->reset(['editingMerchantId', 'merchantName', 'merchantLedgerAccountId']);
     }
 
     public function render(): View
@@ -165,7 +176,8 @@ class PaymentMethods extends Component
         return view('livewire.accounting.payment-methods', [
             'paymentMethods' => CustomerPaymentMethod::query()->with('ledgerAccount')->orderByDesc('is_active')->orderBy('name')->get(),
             'cashAccounts' => LedgerAccount::query()->where('type', LedgerAccountType::Asset)->orderBy('code')->get(),
-            'merchantMethods' => MerchantPaymentMethod::query()->orderByDesc('is_active')->orderBy('name')->get(),
+            'merchantMethods' => MerchantPaymentMethod::query()->with('ledgerAccount')->orderByDesc('is_active')->orderBy('name')->get(),
+            'merchantAccounts' => $this->showMerchantModal ? LedgerAccount::query()->whereIn('type', self::MERCHANT_ACCOUNT_TYPES)->orderBy('code')->get() : collect(),
         ])->layout('layouts.app', ['title' => __('Modes de paiement')]);
     }
 }

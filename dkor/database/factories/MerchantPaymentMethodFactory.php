@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\LedgerAccount;
 use App\Models\MerchantPaymentMethod;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -18,7 +19,8 @@ class MerchantPaymentMethodFactory extends Factory
     public function definition(): array
     {
         return [
-            'name' => fake()->unique()->randomElement(['Chèque', 'TEF', 'Carte de crédit', 'Virement bancaire', 'Comptant']),
+            'name' => fake()->unique()->bothify('Mode ??-###'),
+            'ledger_account_id' => fn () => LedgerAccount::forKey(LedgerAccount::CASH_CAD)->id,
             'is_active' => true,
         ];
     }

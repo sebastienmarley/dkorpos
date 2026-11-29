@@ -4,10 +4,8 @@ namespace App\Livewire\Accounting;
 
 use App\Actions\CancelSupplierPayment;
 use App\Actions\RecordSupplierPayment;
-use App\Enums\LedgerAccountType;
-use App\Enums\SupplierPaymentMethod;
-use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
@@ -41,11 +39,10 @@ class Payables extends Component
 
     public string $paidOn = '';
 
-    public string $method = '';
+    /** Mode de paiement marchand (#172) : son compte est crédité par le paiement. */
+    public string $methodId = '';
 
     public string $reference = '';
-
-    public string $cashAccountId = '';
 
     public string $amountCad = '';
 
@@ -68,10 +65,9 @@ class Payables extends Component
         $this->resetValidation();
         $this->paymentSupplierId = $supplier->id;
         $this->paidOn = today()->toDateString();
-        $this->method = SupplierPaymentMethod::Cheque->value;
+        $this->methodId = (string) $this->defaultMethod($supplier)?->id;
         $this->reference = '';
         $this->amountCad = '';
-        $this->cashAccountId = (string) LedgerAccount::forKey($supplier->currency?->code === 'USD' ? LedgerAccount::CASH_USD : LedgerAccount::CASH_CAD)->id;
         $this->amounts = [];
         $this->discounts = [];
 
@@ -107,9 +103,8 @@ class Payables extends Component
 
         $this->validate([
             'paidOn' => ['required', 'date'],
-            'method' => ['required', Rule::enum(SupplierPaymentMethod::class)],
+            'methodId' => ['required', 'integer', Rule::in($this->methodsFor($supplier)->modelKeys())],
             'reference' => ['nullable', 'string', 'max:100'],
-            'cashAccountId' => ['required', 'integer', Rule::exists('ledger_accounts', 'id')->where('type', LedgerAccountType::Asset->value)],
             'amounts.*' => ['nullable', 'numeric', 'min:0', 'max:999999999'],
             'amountCad' => [$supplier->conversionRate() === '1' ? 'nullable' : 'required', 'numeric', 'min:0', 'max:999999999'],
         ]);
@@ -124,9 +119,8 @@ class Payables extends Component
             app(RecordSupplierPayment::class)->handle(
                 auth()->user(),
                 $supplier,
-                LedgerAccount::query()->findOrFail($this->cashAccountId),
+                MerchantPaymentMethod::query()->findOrFail($this->methodId),
                 Carbon::parse($this->paidOn),
-                SupplierPaymentMethod::from($this->method),
                 $this->reference,
                 $allocations,
                 Money::tryParse($this->amountCad) ?? Money::zero(),
@@ -190,6 +184,33 @@ class Payables extends Component
     }
 
     /**
+     * Modes actifs offerts pour payer un fournisseur : ceux de l'encaisse USD ne servent qu'aux fournisseurs en devise.
+     *
+     * @return Collection<int, MerchantPaymentMethod>
+     */
+    private function methodsFor(Supplier $supplier): Collection
+    {
+        $isForeign = $supplier->conversionRate() !== '1';
+
+        return MerchantPaymentMethod::query()->active()->with('ledgerAccount')->orderBy('name')->get()
+            ->filter(fn (MerchantPaymentMethod $method): bool => $isForeign || ! $method->isUsd())
+            ->values();
+    }
+
+    /**
+     * Mode proposé à l'ouverture : pour un fournisseur en devise, un mode de l'encaisse USD; sinon le chèque, ou le
+     * premier mode offert.
+     */
+    private function defaultMethod(Supplier $supplier): ?MerchantPaymentMethod
+    {
+        $methods = $this->methodsFor($supplier);
+
+        return ($supplier->conversionRate() !== '1' ? $methods->first(fn (MerchantPaymentMethod $method): bool => $method->isUsd()) : null)
+            ?? $methods->firstWhere('code', 'cheque')
+            ?? $methods->first();
+    }
+
+    /**
      * Factures avec un solde dû, du fournisseur donné ou de tous, les plus anciennes d'abord.
      *
      * @return Collection<int, SupplierInvoice>
@@ -208,6 +229,7 @@ class Payables extends Component
     public function render(): View
     {
         $invoices = $this->unpaidInvoices(filled($this->supplierFilter) ? (int) $this->supplierFilter : null);
+        $paymentSupplier = $this->paymentSupplierId ? Supplier::with('currency')->find($this->paymentSupplierId) : null;
 
         return view('livewire.accounting.payables', [
             'invoicesBySupplier' => $invoices->groupBy('supplier_id'),
@@ -220,16 +242,15 @@ class Payables extends Component
                 ->flip(),
             'suppliers' => Supplier::query()->whereIn('id', SupplierInvoice::query()->select('supplier_id'))->orderBy('name')->get(),
             'payments' => SupplierPayment::query()
-                ->with(['supplier.currency', 'account', 'allocations.invoice'])
+                ->with(['supplier.currency', 'account', 'method', 'allocations.invoice'])
                 ->when(filled($this->supplierFilter), fn (Builder $query) => $query->where('supplier_id', (int) $this->supplierFilter))
                 ->latest('paid_on')
                 ->latest('id')
                 ->limit(25)
                 ->get(),
-            'paymentSupplier' => $this->paymentSupplierId ? Supplier::with('currency')->find($this->paymentSupplierId) : null,
+            'paymentSupplier' => $paymentSupplier,
             'paymentInvoices' => $this->showPayment ? $this->unpaidInvoices($this->paymentSupplierId) : new Collection,
-            'cashAccounts' => LedgerAccount::query()->where('type', LedgerAccountType::Asset)->orderBy('code')->get(),
-            'methods' => SupplierPaymentMethod::cases(),
+            'methods' => $this->showPayment && $paymentSupplier ? $this->methodsFor($paymentSupplier) : new Collection,
         ])->layout('layouts.app', ['title' => __('Comptes à payer')]);
     }
 }

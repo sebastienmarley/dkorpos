@@ -164,6 +164,18 @@ Avant, l'argent reçu est un dépôt.
 | Paiement | Comptes fournisseurs (au taux de la facture) | Encaisse CAD ou USD ; Escomptes sur achats (escompte appliqué) ; Gain/perte de change (écart, ou au débit) |
 | Annulation du paiement | Inverse | |
 
+- **Le mode de paiement donne le compte** (*ajouté le 2026-11-28, #172*). Un paiement se fait avec un mode de paiement
+  marchand (`merchant_payment_methods`), qui remplace l'enum `SupplierPaymentMethod`. Chaque mode a son compte du
+  grand livre : une encaisse (actif) ou le passif d'une carte de crédit d'entreprise. Le compte du mode au moment du
+  paiement est figé sur le paiement (`supplier_payments.ledger_account_id`) : changer ensuite le compte du mode ne
+  touche ni le paiement ni son écriture.
+- `ReferenceDataSeeder` crée les modes de référence : Chèque, Virement, Carte de crédit et Prélèvement sur Encaisse
+  CAD, et Chèque USD sur Encaisse USD. L'encaisse USD sert aux chèques en dollars américains ; le magasin la remplit en
+  achetant des devises (virement entre encaisses au journal général).
+- Un mode de l'encaisse USD ne sert qu'aux fournisseurs en devise. Pour ceux-ci, le mode proposé par défaut est un
+  mode de l'encaisse USD ; tous les autres modes actifs restent offerts. Un mode désactivé n'est plus offert, mais les
+  paiements qui l'utilisent s'affichent et s'annulent toujours.
+
 ### Les écritures manuelles
 
 Ce qui n'a pas de document dans l'application passe par le **journal général** (`journal_entries`, page Journal

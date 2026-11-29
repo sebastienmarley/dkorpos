@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\RecordSupplierPayment;
-use App\Enums\SupplierPaymentMethod;
 use App\Enums\SupplierType;
 use App\Livewire\Accounting\Statements;
 use App\Models\CustomerOrder;
@@ -9,6 +8,7 @@ use App\Models\CustomerPaymentMethod;
 use App\Models\LedgerAccount;
 use App\Models\LedgerClosing;
 use App\Models\LedgerEntry;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Supplier;
@@ -136,7 +136,7 @@ it('vérifie que les comptes de contrôle concordent avec les documents', functi
     receiveProduct($product, 1, 12.0);
 
     $invoice = SupplierInvoice::record($receptionLine->reception, ['invoice_number' => 'F-1', 'invoice_date' => today()->toDateString(), 'freight_fee' => '3', 'invoice_total' => '33']);
-    app(RecordSupplierPayment::class)->handle(auth()->user(), $supplier, LedgerAccount::forKey(LedgerAccount::CASH_CAD), today(), SupplierPaymentMethod::Cheque, null, [$invoice->id => ['amount' => Money::parse(20)]], Money::zero());
+    app(RecordSupplierPayment::class)->handle(auth()->user(), $supplier, MerchantPaymentMethod::where('code', 'cheque')->sole(), today(), null, [$invoice->id => ['amount' => Money::parse(20)]], Money::zero());
 
     $order = CustomerOrder::factory()->create();
     $line = $order->addProduct($product, 2);

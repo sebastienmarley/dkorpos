@@ -92,7 +92,7 @@
                         <flux:table.cell>{{ $payment->paid_on->format('Y-m-d') }}</flux:table.cell>
                         <flux:table.cell>{{ $payment->supplier->name }}</flux:table.cell>
                         <flux:table.cell>
-                            {{ $payment->method->label() }}{{ $payment->reference ? ' · '.$payment->reference : '' }}
+                            {{ $payment->method->name }}{{ $payment->reference ? ' · '.$payment->reference : '' }}
                             <flux:text class="text-xs text-zinc-400">{{ $payment->account->code }} — {{ $payment->account->name }}</flux:text>
                         </flux:table.cell>
                         <flux:table.cell>{{ $payment->allocations->map(fn ($allocation) => $allocation->invoice->invoice_number)->join(', ') }}</flux:table.cell>
@@ -127,17 +127,12 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <flux:input wire:model.live="paidOn" type="date" :label="__('Date du paiement')" required />
-                <flux:select wire:model="method" :label="__('Mode')">
+                <flux:select wire:model="methodId" :label="__('Mode')">
                     @foreach ($methods as $paymentMethod)
-                        <flux:select.option :value="$paymentMethod->value">{{ $paymentMethod->label() }}</flux:select.option>
+                        <flux:select.option :value="$paymentMethod->id">{{ $paymentMethod->name }} ({{ $paymentMethod->cashAccount()->code }} — {{ $paymentMethod->cashAccount()->name }})</flux:select.option>
                     @endforeach
                 </flux:select>
                 <flux:input wire:model="reference" :label="__('Référence (n° de chèque, de virement…)')" />
-                <flux:select wire:model="cashAccountId" :label="__('Compte payeur')">
-                    @foreach ($cashAccounts as $account)
-                        <flux:select.option :value="$account->id">{{ $account->code }} — {{ $account->name }}</flux:select.option>
-                    @endforeach
-                </flux:select>
             </div>
 
             <flux:table>

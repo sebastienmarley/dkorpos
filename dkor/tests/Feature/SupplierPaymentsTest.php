@@ -2,12 +2,13 @@
 
 use App\Actions\CancelSupplierPayment;
 use App\Actions\RecordSupplierPayment;
-use App\Enums\SupplierPaymentMethod;
+use App\Enums\LedgerAccountType;
 use App\Enums\SupplierType;
 use App\Livewire\Accounting\Payables;
 use App\Models\Currency;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntryLine;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
@@ -41,14 +42,13 @@ function invoiceFor(Supplier $supplier, string $number, string $total, ?string $
 /**
  * @param  array<int, array{amount: Money, discount?: bool}>  $allocations
  */
-function pay(Supplier $supplier, array $allocations, ?Money $amountCad = null, ?string $paidOn = null): SupplierPayment
+function pay(Supplier $supplier, array $allocations, ?Money $amountCad = null, ?string $paidOn = null, string $method = 'cheque'): SupplierPayment
 {
     return app(RecordSupplierPayment::class)->handle(
         auth()->user(),
         $supplier,
-        LedgerAccount::forKey(LedgerAccount::CASH_CAD),
+        MerchantPaymentMethod::where('code', $method)->sole(),
         Carbon::parse($paidOn ?? today()->toDateString()),
-        SupplierPaymentMethod::Cheque,
         '1001',
         $allocations,
         $amountCad ?? Money::zero(),
@@ -93,6 +93,70 @@ it('répartit un paiement sur plusieurs factures et passe son écriture', functi
         ->and(payablesBalance(LedgerAccount::CASH_CAD))->toBe(-12000);
 
     $this->get(route('accounting.invoices.show', $first))->assertSee('Payée')->assertSee('CHQ-55');
+});
+
+it('crédite le compte du mode choisi et le fige sur le paiement', function () {
+    $supplier = Supplier::factory()->create(['type' => SupplierType::Product]);
+    $invoice = invoiceFor($supplier, 'F-1', '100');
+    $card = LedgerAccount::factory()->create(['code' => '2150', 'name' => 'Carte Visa entreprise', 'type' => LedgerAccountType::Liability]);
+    $method = MerchantPaymentMethod::factory()->create(['name' => 'Visa entreprise', 'ledger_account_id' => $card->id]);
+
+    Livewire::test(Payables::class)
+        ->call('openPayment', $supplier->id)
+        ->assertSet('methodId', (string) MerchantPaymentMethod::where('code', 'cheque')->value('id'))
+        ->set('methodId', (string) $method->id)
+        ->call('payInFull', $invoice->id)
+        ->call('savePayment')
+        ->assertHasNoErrors();
+
+    $method->update(['ledger_account_id' => LedgerAccount::forKey(LedgerAccount::CASH_CAD)->id]);
+
+    expect(SupplierPayment::sole())->merchant_payment_method_id->toBe($method->id)->ledger_account_id->toBe($card->id)
+        ->and(payablesBalance(LedgerAccount::ACCOUNTS_PAYABLE))->toBe(0)
+        ->and(LedgerEntryLine::where('ledger_account_id', $card->id)->sum('credit'))->toBe(10000);
+
+    Livewire::test(Payables::class)->assertSee('Visa entreprise');
+});
+
+it('propose le chèque USD à un fournisseur en devise et le refuse à un fournisseur en CAD', function () {
+    $usd = Supplier::factory()->create(['type' => SupplierType::Product, 'currency_id' => Currency::factory()->create(['code' => 'USD', 'rate' => 1.35])->id]);
+    $cad = Supplier::factory()->create(['type' => SupplierType::Product]);
+    $chequeUsd = MerchantPaymentMethod::where('code', 'cheque_usd')->sole();
+    invoiceFor($usd, 'F-USD', '10');
+    $cadInvoice = invoiceFor($cad, 'F-CAD', '10');
+
+    Livewire::test(Payables::class)
+        ->call('openPayment', $usd->id)
+        ->assertSet('methodId', (string) $chequeUsd->id)
+        ->call('openPayment', $cad->id)
+        ->assertViewHas('methods', fn ($methods): bool => ! $methods->contains('id', $chequeUsd->id))
+        ->set('methodId', (string) $chequeUsd->id)
+        ->call('payInFull', $cadInvoice->id)
+        ->call('savePayment')
+        ->assertHasErrors('methodId');
+
+    expect(fn () => pay($cad, [$cadInvoice->id => ['amount' => Money::parse(10)]], method: 'cheque_usd'))->toThrow(DomainException::class, 'encaisse USD')
+        ->and(SupplierPayment::count())->toBe(0);
+});
+
+it('refuse un mode désactivé pour un nouveau paiement mais garde les paiements qui l\'utilisent', function () {
+    $supplier = Supplier::factory()->create(['type' => SupplierType::Product]);
+    $invoice = invoiceFor($supplier, 'F-1', '100');
+    $payment = pay($supplier, [$invoice->id => ['amount' => Money::parse(40)]], method: 'transfer');
+    MerchantPaymentMethod::where('code', 'transfer')->update(['is_active' => false]);
+
+    expect(fn () => pay($supplier, [$invoice->id => ['amount' => Money::parse(10)]], method: 'transfer'))->toThrow(DomainException::class, 'désactivé');
+
+    Livewire::test(Payables::class)
+        ->assertSee('Virement')
+        ->call('openPayment', $supplier->id)
+        ->assertViewHas('methods', fn ($methods): bool => ! $methods->contains('code', 'transfer'))
+        ->call('openCancel', $payment->id)
+        ->set('cancellationReason', 'Erreur')
+        ->call('cancelPayment')
+        ->assertHasNoErrors();
+
+    expect($payment->fresh()->isCancelled())->toBeTrue();
 });
 
 it('refuse un montant qui dépasse le solde dû ou une facture d\'un autre fournisseur', function () {
