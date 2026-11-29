@@ -7,12 +7,14 @@ use Carbon\CarbonInterface;
 use Database\Factories\LedgerEntryFactory;
 use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -167,6 +169,24 @@ class LedgerEntry extends Model
         return $this->belongsTo(User::class);
     }
 
+    /**
+     * Écritures d'un document (#177) : celles qui le référencent, plus celles de ses documents liés, donnés par
+     * modèle et par une sous-requête de leurs identifiants (ex. les paiements d'une commande).
+     *
+     * @param  array<class-string<Model>, Builder<covariant Model>|Relation<covariant Model, covariant Model, mixed>>  $related
+     * @return Builder<self>
+     */
+    public static function forDocument(Model $document, array $related = []): Builder
+    {
+        return self::query()->where(function (Builder $query) use ($document, $related): void {
+            $query->whereMorphedTo('reference', $document);
+
+            foreach ($related as $class => $ids) {
+                $query->orWhere(fn (Builder $relatedQuery) => $relatedQuery->where('reference_type', (new $class)->getMorphClass())->whereIn('reference_id', $ids));
+            }
+        });
+    }
+
     /** @return MorphTo<Model, $this> */
     public function reference(): MorphTo
     {
@@ -187,6 +207,23 @@ class LedgerEntry extends Model
             $this->reference instanceof InventoryAdjustment => route('inventory.adjustments'),
             $this->reference instanceof JournalEntry => route('accounting.journal'),
             default => null,
+        };
+    }
+
+    /**
+     * Référence lisible du document source (export du grand livre d'un compte, #176); vide sans document.
+     */
+    public function referenceLabel(): string
+    {
+        return match (true) {
+            $this->reference instanceof SupplierInvoice => __('Facture fournisseur :number', ['number' => $this->reference->invoice_number]),
+            $this->reference instanceof Reception => __('Réception #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof CustomerOrder => __('Commande client #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof CustomerOrderPayment => __('Paiement de la commande #:id', ['id' => $this->reference->customer_order_id]),
+            $this->reference instanceof SupplierPayment => __('Paiement fournisseur #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof InventoryAdjustment => __('Ajustement d\'inventaire #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof JournalEntry => __('Écriture de journal #:id', ['id' => $this->reference->id]),
+            default => '',
         };
     }
 

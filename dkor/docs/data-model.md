@@ -105,6 +105,7 @@ erDiagram
     ledger_accounts ||--o{ ledger_entry_lines : ""
     ledger_accounts |o--o{ supplier_invoices : ""
     ledger_accounts |o--o{ customer_payment_methods : ""
+    ledger_accounts |o--o{ merchant_payment_methods : ""
     reception_lines |o--o{ defective_products : ""
     products ||--o{ defective_products : ""
     customer_orders |o--o{ defective_products : ""
@@ -417,8 +418,8 @@ erDiagram
   est la somme. Les montants d'une facture sont dans la devise du fournisseur ; `exchange_rate` est le taux de sa
   devise, figé à la saisie, qui convertit l'écriture en CAD. `receptions.exchange_rate` est celui du jour de la
   réception, qui valorise les unités reçues en CAD ([ADR 0016](adr/0016-ledger-postings.md)).
-- **Paiements aux fournisseurs (#132) :** `supplier_payments` est un paiement, payé depuis un compte d'encaisse
-  (`ledger_account_id`), avec le montant dans la devise du fournisseur et le montant réellement déboursé en CAD.
+- **Paiements aux fournisseurs (#132) :** `supplier_payments` est un paiement fait avec un mode de paiement marchand
+  (`merchant_payment_method_id`, #172), qui crédite le compte de ce mode, figé sur le paiement (`ledger_account_id`), avec le montant dans la devise du fournisseur et le montant réellement déboursé en CAD.
   `supplier_payment_allocations` le répartit sur les factures : montant payé, escompte de paiement rapide et montant
   soldé aux comptes fournisseurs en CAD, au taux de la facture. Le solde dû d'une facture est son montant net
   (`invoice_total - credit_requested`) moins les allocations des paiements non annulés. Un paiement ne se supprime
@@ -448,6 +449,7 @@ erDiagram
     supplier_invoices ||--o{ supplier_invoice_taxes : "supplier_invoice_id · cascade"
     suppliers ||--o{ supplier_payments : "supplier_id · restrict"
     ledger_accounts ||--o{ supplier_payments : "ledger_account_id · restrict"
+    merchant_payment_methods ||--o{ supplier_payments : "merchant_payment_method_id · restrict"
     users |o--o{ supplier_payments : "created_by, cancelled_by · null"
     supplier_payments ||--o{ supplier_payment_allocations : "supplier_payment_id · cascade"
     supplier_invoices ||--o{ supplier_payment_allocations : "supplier_invoice_id · restrict"
@@ -631,8 +633,8 @@ erDiagram
         int id PK
         int supplier_id FK
         int ledger_account_id FK
+        int merchant_payment_method_id FK
         date paid_on
-        string method "SupplierPaymentMethod"
         string reference "nullable"
         int amount "cents · devise du fournisseur"
         int amount_cad "cents"
@@ -1446,7 +1448,12 @@ erDiagram
 - `customer_payment_methods` : modes de paiement des clients; `code` identifie ceux gérés par le
   code (`cash` pour « Comptant »). `is_usable_on_delivery` : le livreur peut l'enregistrer pour un paiement à la
   livraison (ex. : TPV portatif). `ledger_account_id` : compte d'encaisse ou de compensation où passent ses
-  paiements (vide : Encaisse CAD, ADR 0016). `merchant_payment_methods` : modes de paiement du marchand.
+  paiements (vide : Encaisse CAD, ADR 0016).
+- `merchant_payment_methods` : modes de paiement du marchand pour payer les fournisseurs (#172). `ledger_account_id` :
+  compte crédité par ses paiements, une encaisse (actif) ou une carte de crédit d'entreprise (passif); vide : Encaisse
+  CAD. `code` identifie les modes de référence créés par `ReferenceDataSeeder` (`cheque`, `cheque_usd`, `transfer`,
+  `card`, `debit`), dont le nom et le compte se modifient. Un mode de l'encaisse USD ne sert qu'aux fournisseurs en
+  devise.
 
 ```mermaid
 erDiagram
@@ -1523,8 +1530,9 @@ erDiagram
     }
     merchant_payment_methods {
         int id PK
+        string code UK "nullable"
         string name
-        int account_type_id "nullable"
+        int ledger_account_id FK "nullable"
         bool is_active
         datetime created_at
         datetime updated_at

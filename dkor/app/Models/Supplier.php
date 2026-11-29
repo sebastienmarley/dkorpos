@@ -123,6 +123,14 @@ class Supplier extends Model
     }
 
     /**
+     * Code de la devise du fournisseur; CAD sans devise.
+     */
+    public function currencyCode(): string
+    {
+        return $this->currency_id === null ? 'CAD' : $this->currency->code;
+    }
+
+    /**
      * Taux qui convertit en CAD un montant dans la devise du fournisseur (ADR 0016) : celui de sa devise, 1 sans devise.
      * Un taux égal à 1 (CAD, que PostgreSQL rend « 1.000000 ») donne toujours « 1 » : les appelants y reconnaissent
      * un fournisseur en dollars canadiens.

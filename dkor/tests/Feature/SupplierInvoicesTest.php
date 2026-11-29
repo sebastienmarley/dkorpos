@@ -63,6 +63,7 @@ it('cherche les réceptions par numéro de réception, bon de commande ou quote 
 
     Livewire::test(Index::class)
         ->assertSee($receptionA->number)->assertSee($receptionB->number)
+        ->assertSeeHtml('data-href="'.route('accounting.invoices.reception', $receptionA).'"')
         ->set('search', $orderA->number)
         ->assertSee($receptionA->number)->assertDontSee($receptionB->number)
         ->set('search', 'Q-9001')

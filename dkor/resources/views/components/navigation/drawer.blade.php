@@ -12,6 +12,10 @@
         @foreach ($sections as $section)
             <flux:navlist.group :heading="$section['heading']" :expandable="$section['heading'] !== null" :expanded="$section['active']">
                 @foreach ($section['items'] as $item)
+                    @if ($item['separated'])
+                        <flux:separator variant="subtle" class="my-1.5" />
+                    @endif
+
                     @if ($item['navigate'])
                         <flux:navlist.item :icon="$item['icon']" :href="$item['url']" :current="$item['active']" :badge="$item['badge']" badge:color="amber" wire:navigate>
                             {{ $item['label'] }}

@@ -1,11 +1,6 @@
-<div class="sm:p-6">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center gap-2">
-            <flux:heading level="1" size="xl">{{ __('Taxes') }}</flux:heading>
-            <flux:tooltip :content="__('Taxes par province et historique des taux')">
-                <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
-            </flux:tooltip>
-        </div>
+<div>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <flux:text class="text-zinc-500">{{ __('Taxes par province et historique des taux.') }}</flux:text>
         @can('taxes.create')
             <flux:button variant="primary" icon="plus" wire:click="openCreate">
                 {{ __('Ajouter') }}

@@ -28,7 +28,7 @@ class Show extends Component
             return;
         }
 
-        $this->invoice = $invoice->load(['supplier', 'paymentAllocations.payment']);
+        $this->invoice = $invoice->load(['supplier', 'paymentAllocations.payment.method']);
     }
 
     public function render(): View

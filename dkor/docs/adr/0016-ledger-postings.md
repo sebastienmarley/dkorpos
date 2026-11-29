@@ -164,6 +164,18 @@ Avant, l'argent reçu est un dépôt.
 | Paiement | Comptes fournisseurs (au taux de la facture) | Encaisse CAD ou USD ; Escomptes sur achats (escompte appliqué) ; Gain/perte de change (écart, ou au débit) |
 | Annulation du paiement | Inverse | |
 
+- **Le mode de paiement donne le compte** (*ajouté le 2026-11-28, #172*). Un paiement se fait avec un mode de paiement
+  marchand (`merchant_payment_methods`), qui remplace l'enum `SupplierPaymentMethod`. Chaque mode a son compte du
+  grand livre : une encaisse (actif) ou le passif d'une carte de crédit d'entreprise. Le compte du mode au moment du
+  paiement est figé sur le paiement (`supplier_payments.ledger_account_id`) : changer ensuite le compte du mode ne
+  touche ni le paiement ni son écriture.
+- `ReferenceDataSeeder` crée les modes de référence : Chèque, Virement, Carte de crédit et Prélèvement sur Encaisse
+  CAD, et Chèque USD sur Encaisse USD. L'encaisse USD sert aux chèques en dollars américains ; le magasin la remplit en
+  achetant des devises (virement entre encaisses au journal général).
+- Un mode de l'encaisse USD ne sert qu'aux fournisseurs en devise. Pour ceux-ci, le mode proposé par défaut est un
+  mode de l'encaisse USD ; tous les autres modes actifs restent offerts. Un mode désactivé n'est plus offert, mais les
+  paiements qui l'utilisent s'affichent et s'annulent toujours.
+
 ### Les écritures manuelles
 
 Ce qui n'a pas de document dans l'application passe par le **journal général** (`journal_entries`, page Journal
@@ -201,7 +213,24 @@ Nouveaux invariants, vérifiés par des tests et par la commande `php artisan le
 La page **États comptables** (`ledger.view`, `LedgerReport`) donne, sur une période et pour un magasin ou
 l'ensemble : la balance de vérification (ouverture, débits, crédits, clôture par compte), le grand livre d'un compte
 (solde courant, lien vers le document source) et les taxes perçues, payées et nettes par taxe, avec les numéros
-d'inscription. La balance et le détail des écritures s'exportent en CSV (point-virgule, virgule décimale).
+d'inscription. La balance, le détail des écritures, le grand livre d'un compte (avec la référence de chaque document)
+et les taxes s'exportent en CSV, comme les Comptes à payer (factures ouvertes, échéance de l'escompte, solde en
+devise et en CAD) et la Paie. Tous les exports passent par `CsvDownload` (#176) : UTF-8 avec BOM, point-virgule,
+virgule décimale, filtres actifs appliqués.
+
+La fiche d'une facture fournisseur, d'une réception et d'une commande client montre ses **écritures au grand
+livre** (#177, `ledger.view`) dans un encadré replié qui ne les charge qu'à l'ouverture. Chaque document les trouve
+par `ledgerEntries()` (`LedgerEntry::forDocument()`) : celles qui le référencent, plus celles de ses documents liés
+(les paiements d'une facture et leurs annulations, les renversements des lignes d'une réception, les paiements,
+remboursements et crédits d'une commande).
+
+La page **Comptes clients** (`receivables.view`, `ReceivablesReport`, #175) donne, par client, le dû (Comptes
+clients), les dépôts (Dépôts de clients) et le crédit au compte (Crédits de clients), lus au grand livre : une
+écriture est rattachée à son client par sa référence (la commande, ou le paiement de la commande). Les écritures sans
+client sont totalisées à part, pour que les totaux égalent le solde de chaque compte. La page **Encaissements**
+(`CollectionsReport`) donne les paiements et remboursements par jour (date réelle du paiement) et par mode ; le net,
+arrondi au comptant compris, égale le mouvement du compte du mode. Les deux pages suivent la portée magasin
+(ADR 0013) et s'exportent en CSV.
 
 ## Conséquences
 

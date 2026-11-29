@@ -17,11 +17,14 @@ use Livewire\WithPagination;
 
 /**
  * Journal général (ADR 0016) : les écritures manuelles, pour ce qui n'a pas de document dans l'application (soldes
- * d'ouverture, dépôts des processeurs de paiement, virements, frais bancaires, paie), et leur renversement.
+ * d'ouverture, dépôts des processeurs de paiement, virements, frais bancaires, paie), et leur renversement. Peu
+ * nombreuses, elles s'affichent dès l'ouverture, 10 par page (#174).
  */
 class Journal extends Component
 {
     use WithPagination;
+
+    public const ENTRIES_PER_PAGE = 10;
 
     public bool $showEntry = false;
 
@@ -155,7 +158,7 @@ class Journal extends Component
                 ->with(['ledgerEntry.lines.account', 'creator', 'store', 'reversal', 'reversed'])
                 ->latest('entry_date')
                 ->latest('id')
-                ->paginate(15),
+                ->paginate(self::ENTRIES_PER_PAGE),
             'totals' => $this->lineTotals(),
             'accounts' => LedgerAccount::query()->orderBy('code')->get(),
             'stores' => Store::query()->orderBy('name')->get(),

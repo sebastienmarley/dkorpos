@@ -113,6 +113,16 @@ it('renverse une écriture manuelle une seule fois, au premier jour ouvert si la
         ->and(LedgerEntry::count())->toBe(2);
 });
 
+it('affiche les écritures manuelles dès l\'ouverture, 10 par page', function () {
+    foreach (range(1, 11) as $number) {
+        journalEntry("Frais bancaires {$number}", [[LedgerAccount::forKey(LedgerAccount::STORE_SUPPLIES), 100, 0], [LedgerAccount::forKey(LedgerAccount::CASH_CAD), 0, 100]]);
+    }
+
+    Livewire::test(Journal::class)
+        ->assertViewHas('entries', fn ($entries): bool => $entries->total() === 11
+            && $entries->pluck('description')->all() === array_map(fn (int $number): string => "Frais bancaires {$number}", range(11, 2)));
+});
+
 it('réserve les écritures manuelles à ledger.journal', function () {
     $entry = journalEntry('Virement', [[LedgerAccount::forKey(LedgerAccount::CASH_USD), 100, 0], [LedgerAccount::forKey(LedgerAccount::CASH_CAD), 0, 100]]);
     $viewer = User::factory()->withRole('salesman')->create();

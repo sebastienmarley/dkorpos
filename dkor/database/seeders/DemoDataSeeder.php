@@ -20,7 +20,6 @@ use App\Enums\InventoryStatus;
 use App\Enums\LedgerAccountType;
 use App\Enums\StoreType;
 use App\Enums\SupplierOrderStatus;
-use App\Enums\SupplierPaymentMethod;
 use App\Enums\SupplierType;
 use App\Models\Category;
 use App\Models\Currency;
@@ -36,6 +35,7 @@ use App\Models\InventoryStock;
 use App\Models\InventoryZone;
 use App\Models\LedgerAccount;
 use App\Models\LedgerClosing;
+use App\Models\MerchantPaymentMethod;
 use App\Models\PayrollPeriod;
 use App\Models\Product;
 use App\Models\ProductClearance;
@@ -1274,9 +1274,8 @@ class DemoDataSeeder extends Seeder
                     app(RecordSupplierPayment::class)->handle(
                         $this->admin,
                         $invoice->supplier,
-                        LedgerAccount::forKey($isForeign ? LedgerAccount::CASH_USD : LedgerAccount::CASH_CAD),
+                        MerchantPaymentMethod::query()->where('code', $isForeign ? 'cheque_usd' : 'transfer')->sole(),
                         today(),
-                        SupplierPaymentMethod::Transfer,
                         'VIR-'.(800 + $round * 1000 + $index),
                         [$invoice->id => ['amount' => $amount, 'discount' => $discount]],
                         $isForeign ? $amount->multiply('1.37') : Money::zero(),

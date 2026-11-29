@@ -265,6 +265,13 @@
             <flux:text class="text-zinc-400">{{ __('Aucune note.') }}</flux:text>
         @endif
     </div>
+
+    @if (! $inProgress)
+        @can('ledger.view')
+            <livewire:accounting.document-entries :document="$reception" :key="'ledger-reception-'.$reception->id" />
+        @endcan
+    @endif
+
     {{-- Réception d'un produit --}}
     @if ($inProgress)
         @can('receptions.create')

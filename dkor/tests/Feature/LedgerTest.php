@@ -2,11 +2,13 @@
 
 use App\Enums\LedgerAccountType;
 use App\Livewire\Accounting\Ledger;
+use App\Models\JournalEntry;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
 use App\Models\User;
 use App\Support\Money;
 use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Support\Carbon;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -105,9 +107,13 @@ it('affiche les écritures, filtre par compte et modifie le code d\'un compte', 
     LedgerEntry::post('Bris en entrepôt', [['account' => $loss, 'debit' => Money::of(500)], ['account' => $stock, 'credit' => Money::of(500)]]);
     LedgerEntry::post('Café du personnel', [['account' => $supplies, 'debit' => Money::of(200)], ['account' => $stock, 'credit' => Money::of(200)]]);
 
-    $this->get(route('accounting.ledger'))->assertOk()->assertSee('Bris en entrepôt')->assertSee('Café du personnel');
+    $this->get(route('accounting.ledger'))->assertOk()->assertDontSee('Bris en entrepôt')->assertSee('Plan comptable');
 
     Livewire::test(Ledger::class)
+        ->set('periodFilter', Ledger::ALL)
+        ->assertSee('Bris en entrepôt')
+        ->assertSee('Café du personnel')
+        ->set('periodFilter', '')
         ->set('accountFilter', (string) $supplies->id)
         ->assertSee('Café du personnel')
         ->assertDontSee('Bris en entrepôt')
@@ -121,6 +127,24 @@ it('affiche les écritures, filtre par compte et modifie le code d\'un compte', 
         ->assertHasNoErrors();
 
     expect($stock->fresh())->code->toBe('1350')->name->toBe('Stocks')->system_key->toBe(LedgerAccount::INVENTORY);
+});
+
+it('ne retient que les écritures de la période choisie et mène chacune à son document', function () {
+    $this->travelTo('2026-11-15');
+    $cash = LedgerAccount::forKey(LedgerAccount::CASH_CAD);
+    $opening = LedgerAccount::forKey(LedgerAccount::OPENING_BALANCE);
+
+    LedgerEntry::post('Écriture d\'octobre', [['account' => $cash, 'debit' => Money::of(100)], ['account' => $opening, 'credit' => Money::of(100)]], postedOn: Carbon::parse('2026-10-20'));
+    $november = LedgerEntry::post('Écriture de novembre', [['account' => $cash, 'debit' => Money::of(100)], ['account' => $opening, 'credit' => Money::of(100)]], reference: JournalEntry::factory()->create());
+
+    Livewire::test(Ledger::class)
+        ->set('periodFilter', 'this_month')
+        ->assertSee('Écriture de novembre')
+        ->assertDontSee('Écriture d\'octobre')
+        ->assertSeeHtml('data-href="'.$november->sourceUrl().'"')
+        ->set('periodFilter', 'last_month')
+        ->assertSee('Écriture d\'octobre')
+        ->assertDontSee('Écriture de novembre');
 });
 
 it('réserve le grand livre à ledger.view et ses comptes à ledger.edit', function () {

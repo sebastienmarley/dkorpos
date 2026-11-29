@@ -15,7 +15,12 @@
                 @endforeach
             </flux:select>
         </div>
-        <flux:text class="font-medium">{{ __('Total dû (CAD) : :total', ['total' => $totalCad->format()]) }}</flux:text>
+        <div class="flex flex-wrap items-center gap-3">
+            <flux:text class="font-medium">{{ __('Total dû (CAD) : :total', ['total' => $totalCad->format()]) }}</flux:text>
+            @if ($invoicesBySupplier->isNotEmpty())
+                <flux:button size="sm" icon="arrow-down-tray" wire:click="export">{{ __('Exporter CSV') }}</flux:button>
+            @endif
+        </div>
     </div>
 
     @forelse ($invoicesBySupplier as $supplierInvoices)
@@ -30,18 +35,29 @@
             <flux:table>
                 <flux:table.columns>
                     <flux:table.column>{{ __('Facture') }}</flux:table.column>
-                    <flux:table.column>{{ __('Date') }}</flux:table.column>
-                    <flux:table.column>{{ __('Escompte') }}</flux:table.column>
-                    <flux:table.column align="end">{{ __('Montant net') }}</flux:table.column>
+                    <flux:table.column class="max-sm:hidden">{{ __('Date') }}</flux:table.column>
+                    <flux:table.column class="max-sm:hidden">{{ __('Escompte') }}</flux:table.column>
+                    <flux:table.column align="end" class="max-md:hidden">{{ __('Montant net') }}</flux:table.column>
                     <flux:table.column align="end">{{ __('Solde dû') }}</flux:table.column>
-                    <flux:table.column></flux:table.column>
+                    <flux:table.column />
+                    <flux:table.column />
                 </flux:table.columns>
                 <flux:table.rows>
                     @foreach ($supplierInvoices as $invoice)
-                        <flux:table.row :key="'invoice-'.$invoice->id">
-                            <flux:table.cell variant="strong">{{ $invoice->invoice_number }}</flux:table.cell>
-                            <flux:table.cell>{{ $invoice->invoice_date->format('Y-m-d') }}</flux:table.cell>
-                            <flux:table.cell>
+                        <x-table.row-link :key="'invoice-'.$invoice->id" :href="$canViewInvoices ? route('accounting.invoices.show', $invoice) : null">
+                            <flux:table.cell variant="strong">
+                                @if ($canViewInvoices)
+                                    <flux:link :href="route('accounting.invoices.show', $invoice)" wire:navigate>{{ $invoice->invoice_number }}</flux:link>
+                                @else
+                                    {{ $invoice->invoice_number }}
+                                @endif
+                                <div class="text-xs font-normal text-zinc-400 sm:hidden">{{ $invoice->invoice_date->format('Y-m-d') }}</div>
+                                @if ($invoice->discountAvailableOn(today()) && $invoice->discount_due_date->lte($warningDate))
+                                    <flux:badge color="amber" size="sm" class="sm:hidden">{{ __('Escompte d\'ici le :date', ['date' => $invoice->discount_due_date->format('Y-m-d')]) }}</flux:badge>
+                                @endif
+                            </flux:table.cell>
+                            <flux:table.cell class="max-sm:hidden tabular-nums">{{ $invoice->invoice_date->format('Y-m-d') }}</flux:table.cell>
+                            <flux:table.cell class="max-sm:hidden">
                                 @if ($invoice->discountAvailableOn(today()))
                                     @if ($invoice->discount_due_date->lte($warningDate))
                                         <flux:badge color="amber" size="sm">{{ __(':amount d\'ici le :date', ['amount' => $invoice->discount_amount->format(), 'date' => $invoice->discount_due_date->format('Y-m-d')]) }}</flux:badge>
@@ -50,18 +66,18 @@
                                     @endif
                                 @endif
                             </flux:table.cell>
-                            <flux:table.cell align="end">{{ $invoice->netTotal()->format() }}</flux:table.cell>
-                            <flux:table.cell align="end" variant="strong">{{ $invoice->balanceDue()->format() }}</flux:table.cell>
+                            <flux:table.cell align="end" class="max-md:hidden tabular-nums">{{ $invoice->netTotal()->format() }}</flux:table.cell>
+                            <flux:table.cell align="end" variant="strong" class="tabular-nums">{{ $invoice->balanceDue()->format() }}</flux:table.cell>
                             <flux:table.cell align="end">
                                 @can('supplier_payments.create')
                                     @if (! $postedInvoiceIds->has($invoice->id) && $invoice->activeAllocations()->isEmpty())
                                         <flux:tooltip :content="__('Facture d\'avant le grand livre, déjà payée ailleurs : elle n\'a pas d\'écriture à solder.')">
-                                            <flux:button size="xs" variant="ghost" icon="check" wire:click="markPaidOutside({{ $invoice->id }})" wire:confirm="{{ __('Marquer la facture :number payée hors de l\'application ?', ['number' => $invoice->invoice_number]) }}">{{ __('Payée ailleurs') }}</flux:button>
+                                            <flux:button size="xs" variant="ghost" icon="check" wire:click="markPaidOutside({{ $invoice->id }})" wire:confirm="{{ __('Marquer la facture :number payée hors de l\'application ?', ['number' => $invoice->invoice_number]) }}"><span class="max-sm:hidden">{{ __('Payée ailleurs') }}</span></flux:button>
                                         </flux:tooltip>
                                     @endif
                                 @endcan
                             </flux:table.cell>
-                        </flux:table.row>
+                        </x-table.row-link>
                     @endforeach
                 </flux:table.rows>
             </flux:table>
@@ -78,26 +94,37 @@
     <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
         <flux:table>
             <flux:table.columns>
-                <flux:table.column>{{ __('Date') }}</flux:table.column>
+                <flux:table.column class="max-sm:hidden">{{ __('Date') }}</flux:table.column>
                 <flux:table.column>{{ __('Fournisseur') }}</flux:table.column>
-                <flux:table.column>{{ __('Mode') }}</flux:table.column>
-                <flux:table.column>{{ __('Factures') }}</flux:table.column>
+                <flux:table.column class="max-md:hidden">{{ __('Mode') }}</flux:table.column>
+                <flux:table.column class="max-lg:hidden">{{ __('Factures') }}</flux:table.column>
                 <flux:table.column align="end">{{ __('Montant') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Déboursé (CAD)') }}</flux:table.column>
+                <flux:table.column align="end" class="max-sm:hidden">{{ __('Déboursé (CAD)') }}</flux:table.column>
                 <flux:table.column></flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($payments as $payment)
                     <flux:table.row :key="'payment-'.$payment->id">
-                        <flux:table.cell>{{ $payment->paid_on->format('Y-m-d') }}</flux:table.cell>
-                        <flux:table.cell>{{ $payment->supplier->name }}</flux:table.cell>
+                        <flux:table.cell class="max-sm:hidden tabular-nums">{{ $payment->paid_on->format('Y-m-d') }}</flux:table.cell>
                         <flux:table.cell>
-                            {{ $payment->method->label() }}{{ $payment->reference ? ' · '.$payment->reference : '' }}
+                            <div class="max-w-40 truncate lg:max-w-56" title="{{ $payment->supplier->name }}">{{ $payment->supplier->name }}</div>
+                            <div class="text-xs text-zinc-400 md:hidden">{{ $payment->paid_on->format('Y-m-d') }} · {{ $payment->method->name }}{{ $payment->reference ? ' · '.$payment->reference : '' }}</div>
+                        </flux:table.cell>
+                        <flux:table.cell class="max-md:hidden">
+                            {{ $payment->method->name }}{{ $payment->reference ? ' · '.$payment->reference : '' }}
                             <flux:text class="text-xs text-zinc-400">{{ $payment->account->code }} — {{ $payment->account->name }}</flux:text>
                         </flux:table.cell>
-                        <flux:table.cell>{{ $payment->allocations->map(fn ($allocation) => $allocation->invoice->invoice_number)->join(', ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ $payment->amount->format() }} {{ $payment->supplier->currency?->code ?? 'CAD' }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ $payment->amount_cad->format() }}</flux:table.cell>
+                        <flux:table.cell class="max-lg:hidden">
+                            @foreach ($payment->allocations as $allocation)
+                                @if ($canViewInvoices)
+                                    <flux:link :href="route('accounting.invoices.show', $allocation->invoice)" wire:navigate>{{ $allocation->invoice->invoice_number }}</flux:link>{{ $loop->last ? '' : ',' }}
+                                @else
+                                    {{ $allocation->invoice->invoice_number }}{{ $loop->last ? '' : ',' }}
+                                @endif
+                            @endforeach
+                        </flux:table.cell>
+                        <flux:table.cell align="end" class="tabular-nums">{{ $payment->amount->format() }} {{ $payment->supplier->currency?->code ?? 'CAD' }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-sm:hidden tabular-nums">{{ $payment->amount_cad->format() }}</flux:table.cell>
                         <flux:table.cell align="end">
                             @if ($payment->isCancelled())
                                 <flux:tooltip :content="$payment->cancellation_reason">
@@ -105,7 +132,7 @@
                                 </flux:tooltip>
                             @else
                                 @can('supplier_payments.create')
-                                    <flux:button size="xs" variant="ghost" icon="x-mark" wire:click="openCancel({{ $payment->id }})">{{ __('Annuler') }}</flux:button>
+                                    <flux:button size="xs" variant="ghost" icon="x-mark" wire:click="openCancel({{ $payment->id }})"><span class="max-sm:hidden">{{ __('Annuler') }}</span></flux:button>
                                 @endcan
                             @endif
                         </flux:table.cell>
@@ -127,23 +154,25 @@
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <flux:input wire:model.live="paidOn" type="date" :label="__('Date du paiement')" required />
-                <flux:select wire:model="method" :label="__('Mode')">
+                <flux:select wire:model="methodId" :label="__('Mode')">
                     @foreach ($methods as $paymentMethod)
-                        <flux:select.option :value="$paymentMethod->value">{{ $paymentMethod->label() }}</flux:select.option>
+                        <flux:select.option :value="$paymentMethod->id">{{ $paymentMethod->name }} ({{ $paymentMethod->cashAccount()->code }} — {{ $paymentMethod->cashAccount()->name }})</flux:select.option>
                     @endforeach
                 </flux:select>
                 <flux:input wire:model="reference" :label="__('Référence (n° de chèque, de virement…)')" />
-                <flux:select wire:model="cashAccountId" :label="__('Compte payeur')">
-                    @foreach ($cashAccounts as $account)
-                        <flux:select.option :value="$account->id">{{ $account->code }} — {{ $account->name }}</flux:select.option>
-                    @endforeach
-                </flux:select>
             </div>
 
             <flux:table>
                 <flux:table.columns>
                     <flux:table.column>{{ __('Facture') }}</flux:table.column>
-                    <flux:table.column align="end">{{ __('Solde dû') }}</flux:table.column>
+                    <flux:table.column align="end">
+                        <span class="inline-flex items-center gap-1.5">
+                            {{ __('Solde dû') }}
+                            <flux:tooltip :content="__('Cliquez sur un solde dû pour le payer au complet, escompte compris s\'il s\'applique encore.')">
+                                <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                            </flux:tooltip>
+                        </span>
+                    </flux:table.column>
                     <flux:table.column>{{ __('Montant payé') }}</flux:table.column>
                     <flux:table.column>{{ __('Escompte') }}</flux:table.column>
                 </flux:table.columns>
@@ -169,14 +198,17 @@
                     @endforeach
                 </flux:table.rows>
             </flux:table>
-            <flux:text class="text-xs text-zinc-400">{{ __('Cliquez sur un solde dû pour le payer au complet, escompte compris s\'il s\'applique encore.') }}</flux:text>
             <flux:error name="amounts" />
 
             @if ($paymentSupplier && $paymentSupplier->conversionRate() !== '1')
                 <flux:field class="max-w-xs">
-                    <flux:label>{{ __('Montant déboursé (CAD)') }}</flux:label>
+                    <flux:label class="gap-1.5">
+                        {{ __('Montant déboursé (CAD)') }}
+                        <flux:tooltip :content="__('Ce qui a réellement quitté le compte. L\'écart avec le taux des factures va au gain ou perte de change.')">
+                            <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                        </flux:tooltip>
+                    </flux:label>
                     <flux:input wire:model="amountCad" type="number" min="0" step="0.01" required />
-                    <flux:description>{{ __('Ce qui a réellement quitté le compte. L\'écart avec le taux des factures va au gain ou perte de change.') }}</flux:description>
                     <flux:error name="amountCad" />
                 </flux:field>
             @endif

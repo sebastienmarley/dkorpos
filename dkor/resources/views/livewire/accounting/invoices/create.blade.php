@@ -78,16 +78,20 @@
 
             @php($shipmentsVariance = (\App\Support\Money::tryParse($merchandiseTotal) ?? \App\Support\Money::zero())->minus($this->selectedShipmentsCost()))
             <div class="flex items-center justify-between max-w-xl text-sm">
-                <span>{{ __('Écart avec les coûts soumis (avant taxes)') }}</span>
+                <span class="inline-flex items-center gap-1.5">
+                    {{ __('Écart avec les coûts soumis (avant taxes)') }}
+                    <flux:tooltip :content="__('À l\'enregistrement : le montant avant taxes va au compte « Frais d\'expédition et transport », chaque taxe à son compte « à recevoir », et le total aux comptes fournisseurs.')">
+                        <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                    </flux:tooltip>
+                </span>
                 @if ($shipmentsVariance->isZero())
                     <flux:badge color="green" size="sm">{{ __('Aucun') }}</flux:badge>
                 @else
                     <flux:badge color="amber" size="sm">{{ $shipmentsVariance->format() }}</flux:badge>
                 @endif
             </div>
-            <flux:text class="text-xs text-zinc-400">{{ __('À l\'enregistrement : le montant avant taxes va au compte « Frais d\'expédition et transport », chaque taxe à son compte « à recevoir », et le total aux comptes fournisseurs.') }}</flux:text>
         @else
-        <div class="grid gap-4 sm:grid-cols-5">
+        <div class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
             <flux:field>
                 <flux:label>{{ __('Montant avant frais et taxes') }}</flux:label>
                 <flux:input wire:model.live.debounce.400ms="merchandiseTotal" type="number" min="0" step="0.01" required />
@@ -118,13 +122,17 @@
         </div>
 
         <flux:field class="max-w-xl">
-            <flux:label>{{ __('Compte de charge') }}</flux:label>
+            <flux:label class="gap-1.5">
+                {{ __('Compte de charge') }}
+                <flux:tooltip :content="__('Le montant avant taxes va à ce compte, chaque taxe à son compte « à recevoir », et le total aux comptes fournisseurs.')">
+                    <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                </flux:tooltip>
+            </flux:label>
             <flux:select wire:model="ledgerAccountId" :placeholder="__('Choisir un compte…')">
                 @foreach ($expenseAccounts as $account)
                     <flux:select.option :value="$account->id">{{ $account->code }} — {{ $account->name }}</flux:select.option>
                 @endforeach
             </flux:select>
-            <flux:description>{{ __('Le montant avant taxes va à ce compte, chaque taxe à son compte « à recevoir », et le total aux comptes fournisseurs.') }}</flux:description>
             <flux:error name="ledgerAccountId" />
         </flux:field>
         @endif

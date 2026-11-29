@@ -190,6 +190,17 @@ class CustomerOrder extends Model
         return $store?->stockStoreId() ?? $this->store_id;
     }
 
+    /**
+     * Écritures de la commande (#177) : ventes et frais d'annulation, plus ses paiements, remboursements et crédits au
+     * compte.
+     *
+     * @return Builder<LedgerEntry>
+     */
+    public function ledgerEntries(): Builder
+    {
+        return LedgerEntry::forDocument($this, [CustomerOrderPayment::class => $this->payments()->select('id')]);
+    }
+
     /** @return HasMany<CustomerOrderPayment, $this> */
     public function payments(): HasMany
     {

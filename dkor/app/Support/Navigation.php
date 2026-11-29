@@ -11,7 +11,10 @@ use App\Models\User;
  * Source unique de la navigation de l'application : le tiroir de menu, la barre d'onglets mobile et la recherche
  * « spotlight » lisent toutes la même liste, filtrée selon les permissions de l'usager.
  *
- * @phpstan-type NavigationItem array{label: string, icon: string, route: string, url: string, active: bool, navigate: bool, badge: ?int}
+ * Une section peut regrouper ses pages par un séparateur (Navigation::SEPARATOR) : le tiroir trace un trait avant le
+ * premier élément visible qui le suit (`separated`).
+ *
+ * @phpstan-type NavigationItem array{label: string, icon: string, route: string, url: string, active: bool, navigate: bool, badge: ?int, separated: bool}
  * @phpstan-type NavigationSection array{heading: ?string, items: list<NavigationItem>, active: bool}
  */
 class Navigation
@@ -33,6 +36,9 @@ class Navigation
     ];
 
     private const BOTTOM_TAB_COUNT = 3;
+
+    /** Marque, dans la liste d'une section, la fin d'un groupe de pages. */
+    private const SEPARATOR = '---';
 
     /**
      * @return list<NavigationSection>
@@ -78,13 +84,16 @@ class Navigation
             ['Comptabilité', [
                 $this->item(__('Facturation fournisseurs'), 'document-text', 'accounting.invoices', 'accounting.invoices*', $user->can('invoices.view')),
                 $this->item(__('Comptes à payer'), 'banknotes', 'accounting.payables', allowed: $user->can('supplier_payments.view')),
-                $this->item(__('Paie'), 'banknotes', 'accounting.payroll', allowed: $user->can('payroll.view')),
-                $this->item(__('Modes de paiement'), 'credit-card', 'accounting.payment-methods', allowed: $user->can('payment_methods.view')),
-                $this->item(__('Taxes'), 'receipt-percent', 'accounting.taxes', allowed: $user->can('taxes.view')),
-                $this->item(__('Devises'), 'currency-dollar', 'accounting.currencies', allowed: $user->can('currencies.view')),
+                self::SEPARATOR,
+                $this->item(__('Comptes clients'), 'scale', 'accounting.receivables', allowed: $user->can('receivables.view')),
+                $this->item(__('Encaissements'), 'building-library', 'accounting.collections', allowed: $user->can('receivables.view')),
+                self::SEPARATOR,
                 $this->item(__('Grand livre'), 'book-open', 'accounting.ledger', allowed: $user->can('ledger.view')),
                 $this->item(__('Journal général'), 'pencil-square', 'accounting.journal', allowed: $user->can('ledger.view')),
                 $this->item(__('États comptables'), 'document-chart-bar', 'accounting.statements', allowed: $user->can('ledger.view')),
+                self::SEPARATOR,
+                $this->item(__('Paie'), 'wallet', 'accounting.payroll', allowed: $user->can('payroll.view')),
+                $this->item(__('Paramètres comptables'), 'cog-6-tooth', 'accounting.settings', allowed: $user->canAny(['payment_methods.view', 'taxes.view', 'currencies.view'])),
             ]],
             ['Gestion horaire', [
                 $this->item(__('Mon horaire'), 'calendar-days', 'schedules.index', allowed: $user->can('schedules.view')),
@@ -104,8 +113,8 @@ class Navigation
 
         $visibleSections = [];
 
-        foreach ($sections as [$heading, $items]) {
-            $items = array_values(array_filter($items));
+        foreach ($sections as [$heading, $entries]) {
+            $items = $this->visibleItems($entries);
 
             if ($items === []) {
                 continue;
@@ -143,6 +152,36 @@ class Navigation
     }
 
     /**
+     * Les pages visibles d'une section. Le premier élément visible après un séparateur est marqué `separated`, s'il
+     * suit lui-même un élément visible : un groupe sans page visible disparaît avec son séparateur.
+     *
+     * @param  list<NavigationItem|self::SEPARATOR|null>  $entries
+     * @return list<NavigationItem>
+     */
+    private function visibleItems(array $entries): array
+    {
+        $items = [];
+        $separatorPending = false;
+
+        foreach ($entries as $entry) {
+            if ($entry === self::SEPARATOR) {
+                $separatorPending = $items !== [];
+
+                continue;
+            }
+
+            if ($entry === null) {
+                continue;
+            }
+
+            $items[] = [...$entry, 'separated' => $separatorPending];
+            $separatorPending = false;
+        }
+
+        return $items;
+    }
+
+    /**
      * @param  (callable(): int)|null  $badge  Calculé seulement si l'usager voit la page.
      * @return NavigationItem|null
      */
@@ -162,6 +201,7 @@ class Navigation
             'active' => request()->routeIs($activePattern ?? $route),
             'navigate' => $navigate,
             'badge' => $badgeCount > 0 ? $badgeCount : null,
+            'separated' => false,
         ];
     }
 
