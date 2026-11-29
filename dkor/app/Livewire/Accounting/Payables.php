@@ -9,6 +9,7 @@ use App\Models\MerchantPaymentMethod;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
+use App\Support\CsvDownload;
 use App\Support\Money;
 use DomainException;
 use Flux\Flux;
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Comptes à payer (#132, ADR 0016) : les factures fournisseur qui ont un solde dû, les escomptes de paiement rapide
@@ -224,6 +226,33 @@ class Payables extends Component
             ->orderBy('invoice_date')
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * Factures ouvertes par fournisseur (filtre de fournisseur appliqué), avec l'échéance de l'escompte et le solde dû
+     * en devise et en CAD.
+     */
+    public function export(): StreamedResponse
+    {
+        $rows = $this->unpaidInvoices(filled($this->supplierFilter) ? (int) $this->supplierFilter : null)
+            ->sortBy(fn (SupplierInvoice $invoice): string => $invoice->supplier->name.'|'.$invoice->invoice_date->toDateString())
+            ->map(fn (SupplierInvoice $invoice): array => [
+                $invoice->supplier->name,
+                $invoice->invoice_number,
+                $invoice->invoice_date->toDateString(),
+                $invoice->discountAvailableOn(today()) ? $invoice->discount_due_date->toDateString() : '',
+                $invoice->discountAvailableOn(today()) ? CsvDownload::decimal($invoice->discount_amount) : '',
+                $invoice->supplier->currencyCode(),
+                CsvDownload::decimal($invoice->netTotal()),
+                CsvDownload::decimal($invoice->balanceDue()),
+                str_replace('.', ',', $invoice->exchange_rate),
+                CsvDownload::decimal($invoice->balanceDue()->multiply($invoice->exchange_rate)),
+            ])->values()->all();
+
+        return CsvDownload::make('comptes-a-payer_'.today()->toDateString().'.csv', [
+            __('Fournisseur'), __('Facture'), __('Date'), __('Escompte d\'ici le'), __('Escompte'), __('Devise'),
+            __('Montant net'), __('Solde dû'), __('Taux'), __('Solde dû (CAD)'),
+        ], $rows);
     }
 
     public function render(): View

@@ -190,6 +190,23 @@ class LedgerEntry extends Model
         };
     }
 
+    /**
+     * Référence lisible du document source (export du grand livre d'un compte, #176); vide sans document.
+     */
+    public function referenceLabel(): string
+    {
+        return match (true) {
+            $this->reference instanceof SupplierInvoice => __('Facture fournisseur :number', ['number' => $this->reference->invoice_number]),
+            $this->reference instanceof Reception => __('Réception #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof CustomerOrder => __('Commande client #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof CustomerOrderPayment => __('Paiement de la commande #:id', ['id' => $this->reference->customer_order_id]),
+            $this->reference instanceof SupplierPayment => __('Paiement fournisseur #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof InventoryAdjustment => __('Ajustement d\'inventaire #:id', ['id' => $this->reference->id]),
+            $this->reference instanceof JournalEntry => __('Écriture de journal #:id', ['id' => $this->reference->id]),
+            default => '',
+        };
+    }
+
     public function total(): Money
     {
         return Money::sum($this->lines->map(fn (LedgerEntryLine $line): Money => $line->debit));

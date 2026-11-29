@@ -213,7 +213,10 @@ Nouveaux invariants, vérifiés par des tests et par la commande `php artisan le
 La page **États comptables** (`ledger.view`, `LedgerReport`) donne, sur une période et pour un magasin ou
 l'ensemble : la balance de vérification (ouverture, débits, crédits, clôture par compte), le grand livre d'un compte
 (solde courant, lien vers le document source) et les taxes perçues, payées et nettes par taxe, avec les numéros
-d'inscription. La balance et le détail des écritures s'exportent en CSV (point-virgule, virgule décimale).
+d'inscription. La balance, le détail des écritures, le grand livre d'un compte (avec la référence de chaque document)
+et les taxes s'exportent en CSV, comme les Comptes à payer (factures ouvertes, échéance de l'escompte, solde en
+devise et en CAD) et la Paie. Tous les exports passent par `CsvDownload` (#176) : UTF-8 avec BOM, point-virgule,
+virgule décimale, filtres actifs appliqués.
 
 La page **Comptes clients** (`receivables.view`, `ReceivablesReport`, #175) donne, par client, le dû (Comptes
 clients), les dépôts (Dépôts de clients) et le crédit au compte (Crédits de clients), lus au grand livre : une

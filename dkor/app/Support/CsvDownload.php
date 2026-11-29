@@ -5,8 +5,8 @@ namespace App\Support;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Téléchargement CSV pour Excel en français : UTF-8 avec BOM, séparateur « ; », virgule décimale (même format que les
- * États comptables).
+ * Téléchargement CSV pour Excel en français : UTF-8 avec BOM, séparateur « ; », virgule décimale (#176 : même format pour
+ * tous les exports).
  */
 class CsvDownload
 {
@@ -40,5 +40,13 @@ class CsvDownload
     public static function decimal(Money $amount): string
     {
         return str_replace('.', ',', $amount->toDecimal());
+    }
+
+    /**
+     * Nombre à deux décimales avec la virgule décimale (ex. 37,50 heures).
+     */
+    public static function number(float $value): string
+    {
+        return number_format($value, 2, ',', '');
     }
 }

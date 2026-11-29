@@ -15,7 +15,12 @@
                 @endforeach
             </flux:select>
         </div>
-        <flux:text class="font-medium">{{ __('Total dû (CAD) : :total', ['total' => $totalCad->format()]) }}</flux:text>
+        <div class="flex flex-wrap items-center gap-3">
+            <flux:text class="font-medium">{{ __('Total dû (CAD) : :total', ['total' => $totalCad->format()]) }}</flux:text>
+            @if ($invoicesBySupplier->isNotEmpty())
+                <flux:button size="sm" icon="arrow-down-tray" wire:click="export">{{ __('Exporter CSV') }}</flux:button>
+            @endif
+        </div>
     </div>
 
     @forelse ($invoicesBySupplier as $supplierInvoices)

@@ -24,6 +24,11 @@
             </div>
             <flux:button icon="arrow-down-tray" wire:click="exportBalance">{{ __('Balance CSV') }}</flux:button>
             <flux:button icon="arrow-down-tray" wire:click="exportEntries">{{ __('Écritures CSV') }}</flux:button>
+            @if ($tab === 'account' && $account)
+                <flux:button icon="arrow-down-tray" wire:click="exportAccount">{{ __('Compte CSV') }}</flux:button>
+            @elseif ($tab === 'taxes')
+                <flux:button icon="arrow-down-tray" wire:click="exportTaxes">{{ __('Taxes CSV') }}</flux:button>
+            @endif
         @endif
     </div>
 

@@ -70,6 +70,26 @@ it('liste les factures dues par fournisseur et signale les escomptes qui arriven
         ->assertViewHas('totalCad', fn (Money $total): bool => $total->cents() === 10000 && $total->cents() === -payablesBalance(LedgerAccount::ACCOUNTS_PAYABLE));
 });
 
+it('exporte les factures ouvertes par fournisseur avec l\'échéance de l\'escompte et le solde en devise et en CAD', function () {
+    $this->travelTo('2026-10-20');
+    $cad = Supplier::factory()->create(['name' => 'Meubles Nord', 'type' => SupplierType::Product, 'early_payment_discount_percent' => 2, 'early_payment_discount_days' => 5]);
+    $usd = Supplier::factory()->create(['name' => 'Acme', 'type' => SupplierType::Product, 'currency_id' => Currency::factory()->create(['code' => 'USD', 'rate' => 1.35])->id]);
+    invoiceFor($cad, 'F-1', '100');
+    invoiceFor($usd, 'F-USD', '10.01');
+    pay($cad, [invoiceFor($cad, 'F-PAID', '50')->id => ['amount' => Money::parse(50)]]);
+
+    $header = "\u{FEFF}Fournisseur;Facture;Date;\"Escompte d'ici le\";Escompte;Devise;\"Montant net\";\"Solde dû\";Taux;\"Solde dû (CAD)\"\n";
+
+    Livewire::test(Payables::class)
+        ->call('export')
+        ->assertFileDownloaded('comptes-a-payer_2026-10-20.csv', $header
+            ."Acme;F-USD;2026-10-20;;;USD;10,01;10,01;1,350000;13,51\n"
+            ."\"Meubles Nord\";F-1;2026-10-20;2026-10-25;2,00;CAD;100,00;100,00;1,000000;100,00\n")
+        ->set('supplierFilter', (string) $usd->id)
+        ->call('export')
+        ->assertFileDownloaded('comptes-a-payer_2026-10-20.csv', $header."Acme;F-USD;2026-10-20;;;USD;10,01;10,01;1,350000;13,51\n");
+});
+
 it('mène chaque facture due à sa fiche, seulement avec invoices.view', function () {
     $supplier = Supplier::factory()->create(['type' => SupplierType::Product]);
     $invoice = invoiceFor($supplier, 'F-1', '100');
