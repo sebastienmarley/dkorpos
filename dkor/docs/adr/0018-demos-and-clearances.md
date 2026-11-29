@@ -1,7 +1,7 @@
 # ADR 0018 — Ventes de démonstrateurs et liquidations
 
 - **Statut :** Accepté
-- **Date :** 2026-11-07
+- **Date :** 2026-11-07 (révisé le 2026-11-28 : création d'un démonstrateur depuis la fiche produit)
 - **Issue liée :** #143
 - **Complète :** [ADR 0011](0011-inventory-movements-and-adjustments.md) (journal d'inventaire, FIFO),
   [ADR 0012](0012-inventory-by-store.md) (stock par magasin) et [ADR 0017](0017-promotions.md) (promotions)
@@ -80,8 +80,11 @@ Nous retenons l'**option B** dans les deux cas.
 
 - Table `product_demos` : `product_id`, `store_id` (magasin du stock), `price` (cents), `note`, `is_as_is`.
 - **Une fiche par article en démo.** Un magasin ne peut pas avoir plus de fiches libres d'un produit que d'articles
-  en démo (`quantity_in_demo`). L'article passe d'abord en démo par la page des mouvements d'inventaire, comme
-  aujourd'hui ; la fiche lui donne ensuite son prix.
+  en démo (`quantity_in_demo`). L'article passe d'abord en démo, puis la fiche lui donne son prix.
+- **Créer un démonstrateur** : l'article passe du stock en main à la démo (En stock → En démo), depuis la fiche
+  produit ou depuis la page des mouvements d'inventaire. C'est le même transfert manuel (`InventoryMovement::record()`,
+  type `Transfer`), inscrit au journal avec sa note, sous la permission `inventory.move` et pour un magasin où
+  l'usager peut agir. Il est refusé au-delà du stock en main et pendant le gel d'une prise d'inventaire.
 - **Fiche prise** : une ligne de commande la référence (`customer_order_lines.product_demo_id`) et n'est pas
   annulée. Une fiche prise n'est offerte à aucune autre commande. Une fiche libre se retire ; une fiche prise, non.
 - **Vente** (`CustomerOrder::addDemo()`) : une ligne d'un article, au prix de la fiche, avec sa note, qui réserve un
@@ -122,8 +125,10 @@ Nous retenons l'**option B** dans les deux cas.
 
 ### L'interface
 
-- **Fiche produit** : une section « Démonstrateurs et liquidations » par magasin, avec le stock en démo, les fiches
-  (prix, note, tel quel, libre ou prise) et la liquidation active (prix, fin).
+- **Fiche produit**, onglet Inventaire : une section « Démonstrateurs et liquidations » par magasin, avec le stock
+  en main et en démo, les fiches (prix, note, tel quel, libre ou prise) et la liquidation active (prix, fin). Deux
+  boutons : « Créer un démonstrateur » (quantité et note ; offert s'il reste du stock en main) et « Créer une vente
+  démonstrateur » (la fiche). Le tableau de stock de l'onglet se met à jour après le transfert.
 - **Ajout d'un produit à une commande** : un résultat de recherche affiche « Liquidation X $ » quand le magasin de
   la commande le liquide, et un bouton par fiche de démonstrateur libre de ce magasin.
 - **Ligne de commande** : badge « Démonstrateur » ou « Liquidation », prix régulier barré.
@@ -145,7 +150,8 @@ Nous retenons l'**option B** dans les deux cas.
 **Négatives / limitations**
 
 - Une fiche de démonstrateur n'est pas rattachée à un article physique précis : la note fait la différence.
-- Déclarer un démonstrateur se fait en deux gestes : passer l'article en démo, puis créer sa fiche.
+- Déclarer un démonstrateur se fait encore en deux gestes : créer le démonstrateur (passer l'article en démo), puis
+  créer sa fiche. Les deux se font maintenant sur la fiche produit, sans passer par les mouvements d'inventaire.
 - Le coût vendu d'un démonstrateur est celui du FIFO, pas celui de l'article exposé.
 - Une liquidation reste active quand le stock est épuisé : elle n'a simplement plus d'effet jusqu'à ce qu'on y
   mette fin ou que du stock revienne.
@@ -156,6 +162,7 @@ Nous retenons l'**option B** dans les deux cas.
 **Protections mises en place**
 
 - Pas plus de fiches libres que d'articles en démo dans le magasin.
+- Un démonstrateur se crée seulement à partir du stock en main, jamais pendant le gel d'une prise d'inventaire.
 - Une fiche prise ne se vend pas deux fois et ne se retire pas.
 - La réservation d'un démonstrateur libérée revient en démo.
 - Une ligne de liquidation ne passe jamais en commande fournisseur.
@@ -175,5 +182,6 @@ Nous retenons l'**option B** dans les deux cas.
 - [ADR 0013](0013-store-scope.md) — portée par magasin
 - [ADR 0017](0017-promotions.md) — promotions temporaires
 - `app/Models/ProductDemo.php`, `app/Models/ProductClearance.php`
+- `app/Livewire/Products/DemosAndClearances.php` (`moveToDemo()`, `declareDemo()`)
 - `CustomerOrder::addDemo()`, `addProduct()`, `returnLine()`
 - `tests/Feature/DemosAndClearancesTest.php`

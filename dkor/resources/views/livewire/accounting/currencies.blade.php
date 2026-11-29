@@ -1,9 +1,6 @@
-<div class="sm:p-6">
-    <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <flux:heading level="1" size="xl">{{ __('Devises') }}</flux:heading>
-            <flux:text class="mt-1 text-zinc-500">{{ __('Gestion des devises') }}</flux:text>
-        </div>
+<div>
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <flux:text class="text-zinc-500">{{ __('Devises des fournisseurs et leur taux en dollars canadiens.') }}</flux:text>
         @can('currencies.create')
             <flux:button variant="primary" icon="plus" wire:click="openCreate">
                 {{ __('Ajouter') }}

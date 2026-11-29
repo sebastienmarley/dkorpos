@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\RecordSupplierPayment;
-use App\Enums\SupplierPaymentMethod;
 use App\Enums\SupplierType;
 use App\Livewire\Accounting\Statements;
 use App\Models\CustomerOrder;
@@ -9,6 +8,7 @@ use App\Models\CustomerPaymentMethod;
 use App\Models\LedgerAccount;
 use App\Models\LedgerClosing;
 use App\Models\LedgerEntry;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\Supplier;
@@ -95,6 +95,7 @@ it('donne une balance équilibrée par compte et le grand livre d\'un compte ave
             && $balance->firstWhere('account.id', $supplies->id)['debit']->cents() === 1250
             && $balance->firstWhere('account.id', $supplies->id)['closing']->cents() === 1750)
         ->assertViewHas('totals', fn (array $totals): bool => $totals['debit']->equals($totals['credit']) && $totals['debit']->cents() === 1250)
+        ->assertSeeHtml('$wire.showAccount('.$supplies->id.')')
         ->call('showAccount', $supplies->id)
         ->assertSet('tab', 'account')
         ->assertViewHas('accountLedger', fn (array $ledger): bool => $ledger['opening']->cents() === 500
@@ -126,7 +127,38 @@ it('donne les taxes perçues, payées et le net à remettre de la période', fun
         ->assertViewHas('taxes', fn ($taxes): bool => $taxes['TPS']['collected']->cents() === 500
             && $taxes['TPS']['paid']->cents() === 100
             && $taxes['TPS']['net']->cents() === 400
-            && $taxes['TVQ']['net']->cents() === 998);
+            && $taxes['TVQ']['net']->cents() === 998)
+        ->call('exportTaxes')
+        ->assertFileDownloaded('taxes_2026-10-01_2026-10-31.csv', "\u{FEFF}"
+            ."Taxe;Perçues;Payées;\"Net à remettre\";Inscription\n"
+            ."TPS;5,00;1,00;4,00;\n"
+            ."TVQ;9,98;0,00;9,98;\n");
+});
+
+it('exporte le grand livre d\'un compte avec son solde courant et la référence de chaque document', function () {
+    $this->travelTo('2026-10-20');
+    suppliesEntry('2026-09-15', 500);
+    $invoice = SupplierInvoice::recordStandalone(Supplier::factory()->create(['type' => SupplierType::Service]), [
+        'invoice_number' => 'L-1',
+        'invoice_date' => '2026-10-15',
+        'merchandise_total' => '20',
+        'invoice_total' => '20',
+        'ledger_account_id' => LedgerAccount::forKey(LedgerAccount::STORE_SUPPLIES)->id,
+    ]);
+    $entry = LedgerEntry::query()->whereMorphedTo('reference', $invoice)->sole();
+
+    Livewire::test(Statements::class)
+        ->set('from', '2026-10-01')
+        ->set('to', '2026-10-31')
+        ->call('exportAccount')
+        ->assertNoFileDownloaded()
+        ->call('showAccount', LedgerAccount::forKey(LedgerAccount::STORE_SUPPLIES)->id)
+        ->call('exportAccount')
+        ->assertFileDownloaded('compte-'.LedgerAccount::forKey(LedgerAccount::STORE_SUPPLIES)->code.'_2026-10-01_2026-10-31.csv', "\u{FEFF}"
+            ."Date;Écriture;Description;Référence;Débit;Crédit;Solde\n"
+            ."2026-10-01;;\"Solde d'ouverture\";;;;5,00\n"
+            ."2026-10-15;{$entry->id};\"{$entry->description}\";\"Facture fournisseur L-1\";20,00;;25,00\n"
+            ."2026-10-31;;\"Solde de clôture\";;;;25,00\n");
 });
 
 it('vérifie que les comptes de contrôle concordent avec les documents', function () {
@@ -136,7 +168,7 @@ it('vérifie que les comptes de contrôle concordent avec les documents', functi
     receiveProduct($product, 1, 12.0);
 
     $invoice = SupplierInvoice::record($receptionLine->reception, ['invoice_number' => 'F-1', 'invoice_date' => today()->toDateString(), 'freight_fee' => '3', 'invoice_total' => '33']);
-    app(RecordSupplierPayment::class)->handle(auth()->user(), $supplier, LedgerAccount::forKey(LedgerAccount::CASH_CAD), today(), SupplierPaymentMethod::Cheque, null, [$invoice->id => ['amount' => Money::parse(20)]], Money::zero());
+    app(RecordSupplierPayment::class)->handle(auth()->user(), $supplier, MerchantPaymentMethod::where('code', 'cheque')->sole(), today(), null, [$invoice->id => ['amount' => Money::parse(20)]], Money::zero());
 
     $order = CustomerOrder::factory()->create();
     $line = $order->addProduct($product, 2);

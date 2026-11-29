@@ -6,6 +6,7 @@ use App\Models\LedgerAccount;
 use App\Models\LedgerClosing;
 use App\Models\LedgerEntry;
 use App\Models\Store;
+use App\Support\CsvDownload;
 use App\Support\LedgerReport;
 use App\Support\Money;
 use Carbon\CarbonImmutable;
@@ -67,10 +68,10 @@ class Statements extends Component
         $rows = array_values($this->report()->trialBalance()->map(fn (array $row): array => [
             $row['account']->code,
             $row['account']->name,
-            $this->decimal($row['opening']),
-            $this->decimal($row['debit']),
-            $this->decimal($row['credit']),
-            $this->decimal($row['closing']),
+            CsvDownload::decimal($row['opening']),
+            CsvDownload::decimal($row['debit']),
+            CsvDownload::decimal($row['credit']),
+            CsvDownload::decimal($row['closing']),
         ])->all());
 
         return $this->csv('balance', [__('Code'), __('Compte'), __('Solde d\'ouverture'), __('Débits'), __('Crédits'), __('Solde de clôture')], $rows);
@@ -96,13 +97,63 @@ class Statements extends Component
                         $entry->store_id === null ? '' : $entry->store->name,
                         $line->account->code,
                         $line->account->name,
-                        $line->debit->isZero() ? '' : $this->decimal($line->debit),
-                        $line->credit->isZero() ? '' : $this->decimal($line->credit),
+                        $line->debit->isZero() ? '' : CsvDownload::decimal($line->debit),
+                        $line->credit->isZero() ? '' : CsvDownload::decimal($line->credit),
                     ];
                 }
             });
 
         return $this->csv('ecritures', [__('Date'), __('Écriture'), __('Description'), __('Magasin'), __('Code'), __('Compte'), __('Débit'), __('Crédit')], $rows);
+    }
+
+    /**
+     * Grand livre d'un compte sur la période : solde d'ouverture, lignes avec solde courant et référence du document,
+     * solde de clôture.
+     */
+    public function exportAccount(): ?StreamedResponse
+    {
+        $account = filled($this->accountId) ? LedgerAccount::query()->find((int) $this->accountId) : null;
+
+        if ($account === null) {
+            return null;
+        }
+
+        $report = $this->report();
+        $ledger = $report->accountLedger($account);
+        $rows = [[$report->from->toDateString(), '', __('Solde d\'ouverture'), '', '', '', CsvDownload::decimal($ledger['opening'])]];
+
+        foreach ($ledger['lines'] as $row) {
+            $entry = $row['line']->entry;
+            $rows[] = [
+                $entry->posted_on->toDateString(),
+                $entry->id,
+                $entry->description,
+                $entry->referenceLabel(),
+                $row['line']->debit->isZero() ? '' : CsvDownload::decimal($row['line']->debit),
+                $row['line']->credit->isZero() ? '' : CsvDownload::decimal($row['line']->credit),
+                CsvDownload::decimal($row['balance']),
+            ];
+        }
+
+        $rows[] = [$report->to->toDateString(), '', __('Solde de clôture'), '', '', '', CsvDownload::decimal($ledger['closing'])];
+
+        return $this->csv('compte-'.$account->code, [__('Date'), __('Écriture'), __('Description'), __('Référence'), __('Débit'), __('Crédit'), __('Solde')], $rows);
+    }
+
+    /**
+     * Taxes de la période : perçues, payées, nettes à remettre et numéros d'inscription.
+     */
+    public function exportTaxes(): StreamedResponse
+    {
+        $rows = $this->report()->taxes()->map(fn (array $tax, string $name): array => [
+            $name,
+            CsvDownload::decimal($tax['collected']),
+            CsvDownload::decimal($tax['paid']),
+            CsvDownload::decimal($tax['net']),
+            implode(', ', $tax['registrations']),
+        ])->values()->all();
+
+        return $this->csv('taxes', [__('Taxe'), __('Perçues'), __('Payées'), __('Net à remettre'), __('Inscription')], $rows);
     }
 
     public function closePeriod(): void
@@ -154,36 +205,15 @@ class Statements extends Component
         return Carbon::canBeCreatedFromFormat($value, 'Y-m-d') ? $value : null;
     }
 
-    private function decimal(Money $amount): string
-    {
-        return str_replace('.', ',', $amount->toDecimal());
-    }
-
     /**
      * @param  list<string>  $header
-     * @param  list<list<string|int>>  $rows
+     * @param  array<int, list<string|int>>  $rows
      */
     private function csv(string $name, array $header, array $rows): StreamedResponse
     {
         $report = $this->report();
-        $filename = $name.'_'.$report->from->toDateString().'_'.$report->to->toDateString().'.csv';
 
-        return response()->streamDownload(function () use ($header, $rows): void {
-            $output = fopen('php://output', 'w');
-
-            if ($output === false) {
-                return;
-            }
-
-            fwrite($output, "\u{FEFF}");
-            fputcsv($output, $header, ';', '"', '');
-
-            foreach ($rows as $row) {
-                fputcsv($output, $row, ';', '"', '');
-            }
-
-            fclose($output);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return CsvDownload::make($name.'_'.$report->from->toDateString().'_'.$report->to->toDateString().'.csv', $header, $rows);
     }
 
     public function render(): View

@@ -3,7 +3,6 @@
 namespace App\Models;
 
 use App\Casts\MoneyCast;
-use App\Enums\SupplierPaymentMethod;
 use App\Support\Money;
 use Database\Factories\SupplierPaymentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -22,9 +21,9 @@ use Illuminate\Support\Carbon;
  *
  * @property int $id
  * @property int $supplier_id
- * @property int $ledger_account_id Compte d'encaisse payeur.
+ * @property int $ledger_account_id Compte crédité, figé au paiement (celui du mode à ce moment).
+ * @property int $merchant_payment_method_id
  * @property Carbon $paid_on
- * @property SupplierPaymentMethod $method
  * @property string|null $reference Numéro de chèque, de virement…
  * @property Money $amount
  * @property Money $amount_cad
@@ -36,10 +35,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Supplier $supplier
  * @property-read LedgerAccount $account
+ * @property-read MerchantPaymentMethod $method
  * @property-read Collection<int, SupplierPaymentAllocation> $allocations
  * @property-read User|null $creator
  */
-#[Fillable(['supplier_id', 'ledger_account_id', 'paid_on', 'method', 'reference', 'amount', 'amount_cad', 'created_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
+#[Fillable(['supplier_id', 'ledger_account_id', 'merchant_payment_method_id', 'paid_on', 'reference', 'amount', 'amount_cad', 'created_by', 'cancelled_at', 'cancelled_by', 'cancellation_reason'])]
 class SupplierPayment extends Model
 {
     /** @use HasFactory<SupplierPaymentFactory> */
@@ -47,7 +47,6 @@ class SupplierPayment extends Model
 
     protected $casts = [
         'paid_on' => 'date',
-        'method' => SupplierPaymentMethod::class,
         'amount' => MoneyCast::class,
         'amount_cad' => MoneyCast::class,
         'cancelled_at' => 'datetime',
@@ -77,6 +76,12 @@ class SupplierPayment extends Model
     public function account(): BelongsTo
     {
         return $this->belongsTo(LedgerAccount::class, 'ledger_account_id');
+    }
+
+    /** @return BelongsTo<MerchantPaymentMethod, $this> */
+    public function method(): BelongsTo
+    {
+        return $this->belongsTo(MerchantPaymentMethod::class, 'merchant_payment_method_id');
     }
 
     /** @return HasMany<SupplierPaymentAllocation, $this> */

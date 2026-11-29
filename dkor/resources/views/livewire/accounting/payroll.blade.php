@@ -1,8 +1,10 @@
 <div class="sm:p-6">
     <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
+        <div class="flex items-center gap-2">
             <flux:heading level="1" size="xl">{{ __('Paie') }}</flux:heading>
-            <flux:text class="mt-1 text-zinc-500">{{ __('Verrouillez les horaires d\'une période de 2 semaines puis téléchargez le rapport.') }}</flux:text>
+            <flux:tooltip :content="__('Verrouillez les horaires d\'une période de 2 semaines puis téléchargez le rapport.')">
+                <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+            </flux:tooltip>
         </div>
 
         <div class="w-full sm:w-72">
@@ -53,23 +55,30 @@
             <flux:table.columns>
                 <flux:table.column>{{ __('Employé') }}</flux:table.column>
                 <flux:table.column align="end">{{ __('Heures travaillées') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Maladie payée (h)') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Formation (h)') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Vacances à payer (h)') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Primes ($)') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Commissions ($)') }}</flux:table.column>
+                <flux:table.column align="end" class="max-md:hidden">{{ __('Maladie payée (h)') }}</flux:table.column>
+                <flux:table.column align="end" class="max-md:hidden">{{ __('Formation (h)') }}</flux:table.column>
+                <flux:table.column align="end" class="max-md:hidden">{{ __('Vacances à payer (h)') }}</flux:table.column>
+                <flux:table.column align="end" class="max-sm:hidden">
+                    <span class="inline-flex items-center gap-1.5">
+                        {{ __('Primes ($)') }}
+                        <flux:tooltip :content="__('Primes et commissions : sur les ventes avant taxes remises au client pendant la période, moins les retours, selon la part de chaque vendeur. La prime se calcule par semaine.')">
+                            <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                        </flux:tooltip>
+                    </span>
+                </flux:table.column>
+                <flux:table.column align="end" class="max-sm:hidden">{{ __('Commissions ($)') }}</flux:table.column>
             </flux:table.columns>
 
             <flux:table.rows>
                 @forelse ($rows as $row)
                     <flux:table.row :key="$row['user']->id">
                         <flux:table.cell variant="strong">{{ $row['user']->lastname }}, {{ $row['user']->firstname }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['worked_hours'], 2, ',', ' ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['sick_paid_hours'], 2, ',', ' ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['training_hours'], 2, ',', ' ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['vacation_hours'], 2, ',', ' ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['bonus'], 2, ',', ' ') }}</flux:table.cell>
-                        <flux:table.cell align="end">{{ number_format($row['commission'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="tabular-nums">{{ number_format($row['worked_hours'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-md:hidden tabular-nums">{{ number_format($row['sick_paid_hours'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-md:hidden tabular-nums">{{ number_format($row['training_hours'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-md:hidden tabular-nums">{{ number_format($row['vacation_hours'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-sm:hidden tabular-nums">{{ number_format($row['bonus'], 2, ',', ' ') }}</flux:table.cell>
+                        <flux:table.cell align="end" class="max-sm:hidden tabular-nums">{{ number_format($row['commission'], 2, ',', ' ') }}</flux:table.cell>
                     </flux:table.row>
                 @empty
                     <flux:table.row>
@@ -82,7 +91,4 @@
         </flux:table>
     </div>
 
-    <flux:text class="mt-3 text-sm text-zinc-400">
-        {{ __('Primes et commissions : sur les ventes avant taxes remises au client pendant la période, moins les retours, selon la part de chaque vendeur. La prime se calcule par semaine.') }}
-    </flux:text>
 </div>

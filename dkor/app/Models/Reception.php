@@ -11,6 +11,7 @@ use App\Support\Money;
 use Database\Factories\ReceptionFactory;
 use DomainException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -84,6 +85,16 @@ class Reception extends Model
     public function receiver(): BelongsTo
     {
         return $this->belongsTo(User::class, 'received_by');
+    }
+
+    /**
+     * Écritures de la réception (#177) : la réception et les renversements de ses lignes.
+     *
+     * @return Builder<LedgerEntry>
+     */
+    public function ledgerEntries(): Builder
+    {
+        return LedgerEntry::forDocument($this, [ReceptionLine::class => $this->lines()->select('id')]);
     }
 
     /** @return HasMany<ReceptionLine, $this> */

@@ -10,6 +10,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
+/**
+ * Taxes par province et historique des taux, onglet des paramètres comptables (App\Livewire\Accounting\Settings).
+ */
 class Taxes extends Component
 {
     public string $filterProvince = '';
@@ -139,6 +142,6 @@ class Taxes extends Component
             'taxes' => $taxes,
             'provinces' => Province::cases(),
             'today' => Carbon::today(),
-        ])->layout('layouts.app', ['title' => __('Taxes')]);
+        ]);
     }
 }

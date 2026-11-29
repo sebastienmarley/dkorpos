@@ -1,5 +1,8 @@
 <?php
 
+use App\Enums\InventoryCountStatus;
+use App\Models\InventoryCount;
+use App\Models\InventoryCountSheet;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Navigation;
@@ -23,6 +26,24 @@ it('ne montre que les pages permises', function () {
     expect(navigationRoutes($user))->toBe(['home', 'stats.index', 'customers.index', 'products.index']);
 });
 
+it('ne montre « Mes comptes » qu\'avec une feuille assignée dans une prise en cours', function () {
+    $user = User::factory()->withRole('visiteur')->create();
+    $user->givePermissionTo('inventory.count');
+
+    expect(navigationRoutes($user))->not->toContain('inventory.my-counts');
+
+    InventoryCountSheet::factory()->create([
+        'assigned_to' => $user->id,
+        'inventory_count_id' => InventoryCount::factory()->create(['status' => InventoryCountStatus::Finalized])->id,
+    ]);
+
+    expect(navigationRoutes($user))->not->toContain('inventory.my-counts');
+
+    InventoryCountSheet::factory()->create(['assigned_to' => $user->id]);
+
+    expect(navigationRoutes($user))->toContain('inventory.my-counts');
+});
+
 it('masque les sections sans page permise', function () {
     $user = User::factory()->withRole('visiteur')->create();
     $user->givePermissionTo('taxes.view');
@@ -31,6 +52,29 @@ it('masque les sections sans page permise', function () {
 
     expect($headings)->toBe([null, 'Comptabilité']);
 });
+
+it('sépare les groupes de la comptabilité, sans séparateur pour un groupe masqué', function (array $permissions, array $expected) {
+    $user = User::factory()->withRole('visiteur')->create();
+    $user->givePermissionTo($permissions);
+
+    $section = collect(app(Navigation::class)->sections($user))->firstWhere('heading', 'Comptabilité');
+
+    expect(array_column($section['items'], 'separated', 'route'))->toBe($expected);
+})->with([
+    'tous les groupes' => [['invoices.view', 'ledger.view', 'payroll.view'], [
+        'accounting.invoices' => false,
+        'accounting.ledger' => true,
+        'accounting.journal' => false,
+        'accounting.statements' => false,
+        'accounting.payroll' => true,
+    ]],
+    'sans le groupe fournisseurs' => [['ledger.view', 'taxes.view'], [
+        'accounting.ledger' => false,
+        'accounting.journal' => false,
+        'accounting.statements' => false,
+        'accounting.settings' => true,
+    ]],
+]);
 
 it('garde l\'accueil et trois pages prioritaires dans les onglets mobiles', function () {
     $user = User::factory()->withRole('visiteur')->create();

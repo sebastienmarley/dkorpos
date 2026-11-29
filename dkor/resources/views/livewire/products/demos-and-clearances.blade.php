@@ -1,7 +1,7 @@
 <div class="mt-6">
     <div class="mb-3 flex items-center gap-1.5">
         <flux:heading size="sm">{{ __('Démonstrateurs et liquidations') }}</flux:heading>
-        <flux:tooltip :content="__('Un démonstrateur donne son prix à un article en démo : passez d\'abord l\'article en démo dans les mouvements d\'inventaire. Une liquidation vend le stock en main du magasin à son prix, sans commande au fournisseur.')">
+        <flux:tooltip :content="__('Créer un démonstrateur passe un article du stock en main à la démo. Une vente démonstrateur donne ensuite son prix à un article en démo. Une liquidation vend le stock en main du magasin à son prix, sans commande au fournisseur.')">
             <flux:icon name="information-circle" class="h-4 w-4 text-zinc-400" />
         </flux:tooltip>
     </div>
@@ -10,10 +10,11 @@
         @forelse ($this->getStoreRows() as $row)
             @php($store = $row['store'])
             @php($canManage = $this->canManage($store->id))
+            @php($canMoveToDemo = $this->canMoveToDemo($store->id))
             <div wire:key="markdown-store-{{ $store->id }}" class="rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
                 <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
                     <flux:heading size="sm">{{ $store->name }}</flux:heading>
-                    <flux:text class="text-sm text-zinc-500">{{ trans_choice(':count article en démo|:count articles en démo', $row['inDemo']) }}</flux:text>
+                    <flux:text class="text-sm text-zinc-500">{{ __(':count en stock', ['count' => $row['inStock']]) }} · {{ trans_choice(':count article en démo|:count articles en démo', $row['inDemo']) }}</flux:text>
                 </div>
 
                 <div class="space-y-2">
@@ -38,6 +39,27 @@
                         </div>
                     @endforeach
 
+                    @if ($moveToDemoStoreId === $store->id)
+                        <form wire:submit="moveToDemo" class="space-y-3 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800">
+                            <div class="flex flex-wrap items-start gap-3">
+                                <flux:field class="w-28">
+                                    <flux:label>{{ __('Quantité') }}</flux:label>
+                                    <flux:input type="number" min="1" :max="$row['inStock']" wire:model="moveToDemoQuantity" required />
+                                </flux:field>
+                                <flux:field class="min-w-48 flex-1">
+                                    <flux:label>{{ __('Note') }}</flux:label>
+                                    <flux:input wire:model="moveToDemoNote" :placeholder="__('Exposé dans la salle d\'exposition…')" />
+                                </flux:field>
+                            </div>
+                            <flux:error name="moveToDemoQuantity" />
+                            <flux:error name="moveToDemoNote" />
+                            <div class="flex justify-end gap-2">
+                                <flux:button type="button" size="sm" variant="ghost" wire:click="$set('moveToDemoStoreId', null)">{{ __('Annuler') }}</flux:button>
+                                <flux:button type="submit" size="sm" variant="primary">{{ __('Passer en démo') }}</flux:button>
+                            </div>
+                        </form>
+                    @endif
+
                     @if ($canManage)
                         @if ($demoStoreId === $store->id)
                             <form wire:submit="declareDemo" class="space-y-3 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-800">
@@ -59,9 +81,18 @@
                                     <flux:button type="submit" size="sm" variant="primary">{{ __('Créer') }}</flux:button>
                                 </div>
                             </form>
-                        @else
-                            <flux:button size="sm" variant="ghost" icon="plus" wire:click="openDemoForm({{ $store->id }})">{{ __('Créer une vente démonstrateur') }}</flux:button>
                         @endif
+                    @endif
+
+                    @if (($canMoveToDemo && $moveToDemoStoreId !== $store->id && $row['inStock'] > 0) || ($canManage && $demoStoreId !== $store->id))
+                        <div class="flex flex-wrap gap-2">
+                            @if ($canMoveToDemo && $moveToDemoStoreId !== $store->id && $row['inStock'] > 0)
+                                <flux:button size="sm" variant="ghost" icon="plus" wire:click="openMoveToDemoForm({{ $store->id }})">{{ __('Créer un démonstrateur') }}</flux:button>
+                            @endif
+                            @if ($canManage && $demoStoreId !== $store->id)
+                                <flux:button size="sm" variant="ghost" icon="plus" wire:click="openDemoForm({{ $store->id }})">{{ __('Créer une vente démonstrateur') }}</flux:button>
+                            @endif
+                        </div>
                     @endif
                 </div>
 

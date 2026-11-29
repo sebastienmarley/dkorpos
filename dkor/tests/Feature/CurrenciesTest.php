@@ -51,6 +51,7 @@ it('assigne une devise à un fournisseur dans la comptabilité', function () {
     $supplier = Supplier::factory()->create();
 
     Livewire::test(SupplierShow::class, ['supplier' => $supplier])
+        ->set('activeTab', 'accounting')
         ->assertSee($currency->code)
         ->set('currencyId', (string) $currency->id)
         ->call('saveAccounting')
@@ -95,7 +96,19 @@ it('masque les devises archivées du sélecteur sauf celle du fournisseur', func
     $used = Currency::factory()->create(['code' => 'CCC', 'is_archived' => true]);
 
     Livewire::test(SupplierShow::class, ['supplier' => Supplier::factory()->for($used)->create()])
+        ->set('activeTab', 'accounting')
         ->assertSee('AAA')
         ->assertSee('CCC')
         ->assertDontSee('BBB');
+});
+
+it('traite un fournisseur dont la devise vaut 1 comme un fournisseur en dollars canadiens', function () {
+    $supplier = Supplier::factory()->for(Currency::factory()->create(['code' => 'CAD', 'rate' => 1]))->create();
+    $supplier->currency->setRawAttributes([...$supplier->currency->getAttributes(), 'rate' => '1.000000'], true);
+
+    expect($supplier->conversionRate())->toBe('1');
+
+    $supplier->currency->setRawAttributes([...$supplier->currency->getAttributes(), 'rate' => '1.350000'], true);
+
+    expect($supplier->conversionRate())->toBe('1.350000');
 });

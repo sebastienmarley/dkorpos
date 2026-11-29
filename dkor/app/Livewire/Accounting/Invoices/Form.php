@@ -162,7 +162,7 @@ class Form extends Component
     private function lines(): Collection
     {
         if ($this->reception) {
-            return $this->reception->invoiceableLines()->with(['product', 'orderLine.order'])->get()->toBase();
+            return $this->reception->invoiceableLines()->with(['product', 'orderLine.order', 'orderLine.product'])->get()->toBase();
         }
 
         return $this->order->lines()->get()
@@ -175,8 +175,8 @@ class Form extends Component
     {
         $document = $this->reception ?? $this->order;
         $invoice = $this->reception
-            ? $this->reception->invoice()->with(['lines.receptionLine.orderLine', 'taxLines', 'paymentAllocations.payment'])->first()
-            : $this->order->supplierInvoice()->with(['lines.orderLine', 'taxLines', 'paymentAllocations.payment'])->first();
+            ? $this->reception->invoice()->with(['lines.receptionLine.orderLine', 'taxLines', 'paymentAllocations.payment.method'])->first()
+            : $this->order->supplierInvoice()->with(['lines.orderLine', 'taxLines', 'paymentAllocations.payment.method'])->first();
         $lines = $this->lines();
 
         return view('livewire.accounting.invoices.form', [

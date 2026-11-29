@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Enums\StoreType;
 use App\Enums\SupplierType;
+use App\Models\Currency;
 use App\Models\Store;
 use App\Models\Supplier;
 use App\Models\User;
@@ -41,12 +42,15 @@ class DatabaseSeeder extends Seeder
             ],
         )->syncRoles('admin');
 
-        Supplier::factory()->createMany([
+        $cadId = Currency::query()->where('code', 'CAD')->value('id');
+
+        // WithoutModelEvents empêche le calcul automatique du multiplicateur de prix : on le calcule ici.
+        Supplier::factory()->createMany(array_map(fn (array $attributes): array => [...$attributes, 'base_multiplier' => 1, 'currency_id' => $cadId], [
             ['type' => SupplierType::Product, 'name' => 'Matériaux Leblanc'],
             ['type' => SupplierType::Product, 'name' => 'Équipements Tremblay'],
             ['type' => SupplierType::Product, 'name' => 'Fournitures Roy & Fils'],
             ['type' => SupplierType::Service, 'name' => 'Services Informatiques Gagnon'],
             ['type' => SupplierType::Shipping, 'name' => 'Transport Express Bouchard'],
-        ]);
+        ]))->each(fn (Supplier $supplier): bool => $supplier->update(['price_multiplier' => $supplier->computePriceMultiplier()]));
     }
 }

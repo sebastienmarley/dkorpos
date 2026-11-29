@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\customer;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Str;
 
 /**
  * @extends Factory<customer>
@@ -12,18 +13,23 @@ class customerFactory extends Factory
 {
     protected $model = customer::class;
 
+    /**
+     * Cellulaire fictif (555)55#-#### et courriel nomprenom##@example.com, tiré du nom et du prénom du client.
+     *
+     * @return array<string, mixed>
+     */
     public function definition(): array
     {
-        $area = fake()->numberBetween(200, 999);
-        $exchange = fake()->numberBetween(200, 999);
-        $subscriber = fake()->numberBetween(1000, 9999);
+        $firstname = fake()->firstName();
+        $lastname = fake()->lastName();
+        $emailName = preg_replace('/[^a-z]/', '', Str::lower(Str::ascii($lastname.$firstname)));
 
         return [
-            'firstname' => fake()->firstName(),
-            'lastname' => fake()->lastName(),
-            'phone' => "({$area}){$exchange}-{$subscriber}",
-            'cellphone' => null,
-            'email' => fake()->unique()->safeEmail(),
+            'firstname' => $firstname,
+            'lastname' => $lastname,
+            'phone' => null,
+            'cellphone' => fake()->numerify('(555)55#-####'),
+            'email' => fake()->unique()->numerify($emailName.'##@example.com'),
             'address_civic' => (string) fake()->buildingNumber(),
             'address_street' => fake()->streetName(),
             'address_city' => fake()->city(),

@@ -47,6 +47,10 @@
 
     @include('livewire.accounting.invoices.partials.payments')
 
+    @can('ledger.view')
+        <livewire:accounting.document-entries :document="$invoice" :key="'ledger-invoice-'.$invoice->id" />
+    @endcan
+
     @if ($invoice->shipments->isNotEmpty())
         <div class="mt-6 max-w-xl rounded-xl border border-zinc-200 bg-white p-4 shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
             <flux:heading size="sm" class="mb-2">{{ __('Envois couverts') }}</flux:heading>

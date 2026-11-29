@@ -1,9 +1,11 @@
 <div class="sm:p-6">
     {{-- En-tête --}}
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="flex items-center gap-2">
             <flux:heading level="1" size="xl">{{ __('Pièces') }}</flux:heading>
-            <flux:text class="mt-1 text-zinc-500">{{ __('Pièces de remplacement commandées pour les clients') }}</flux:text>
+            <flux:tooltip :content="__('Pièces de remplacement commandées pour les clients')">
+                <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+            </flux:tooltip>
         </div>
 
         <flux:button variant="primary" icon="plus" x-on:click="$dispatch('open-part-picker')">
@@ -12,18 +14,8 @@
     </div>
 
     {{-- Onglets --}}
-    <div class="mb-4 flex overflow-x-auto overflow-y-hidden border-b border-zinc-200 [scrollbar-width:none] dark:border-zinc-700">
-        @foreach (['catalog' => __('Catalogue'), 'orders' => __('Commandes fournisseur')] as $key => $label)
-            <button
-                type="button"
-                wire:click="$set('tab', '{{ $key }}')"
-                @class([
-                    '-mb-px px-4 py-3 text-sm font-medium transition-colors',
-                    'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' => $tab === $key,
-                    'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300' => $tab !== $key,
-                ])
-            >{{ $label }}</button>
-        @endforeach
+    <div x-data="{ tab: @entangle('tab').live }">
+        <x-tabs class="mb-4" :save-on-switch="false" :tabs="['catalog' => __('Catalogue'), 'orders' => __('Commandes fournisseur')]" />
     </div>
 
     @if ($tab === 'orders')

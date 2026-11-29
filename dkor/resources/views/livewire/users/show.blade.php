@@ -28,56 +28,21 @@
 
     {{-- Onglets --}}
     <div x-data="{ tab: @entangle('activeTab') }">
-        <div class="flex overflow-x-auto overflow-y-hidden border-b border-zinc-200 [scrollbar-width:none] dark:border-zinc-700">
-            @can('update', $user)
-                <button
-                    type="button"
-                    @click="$wire.switchTab('identification')"
-                    :class="tab === 'identification' ? 'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
-                    class="-mb-px shrink-0 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-                >{{ __('Identification') }}</button>
-            @endcan
-
-            @can('viewHr', $user)
-                <button
-                    type="button"
-                    @click="$wire.switchTab('hr')"
-                    :class="tab === 'hr' ? 'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
-                    class="-mb-px shrink-0 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-                >{{ __('RH') }}</button>
-            @endcan
-
-            @can('update', $user)
-                <button
-                    type="button"
-                    @click="$wire.switchTab('address')"
-                    :class="tab === 'address' ? 'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
-                    class="-mb-px shrink-0 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-                >{{ __('Adresse') }}</button>
-            @endcan
-
-            @can('update', $user)
-                <button
-                    type="button"
-                    @click="$wire.switchTab('account')"
-                    :class="tab === 'account' ? 'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
-                    class="-mb-px shrink-0 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-                >{{ __('Compte') }}</button>
-            @endcan
-
-            @can('assignPermissions', $user)
-                <button
-                    type="button"
-                    @click="$wire.switchTab('access')"
-                    :class="tab === 'access' ? 'border-b-2 border-zinc-900 text-zinc-900 dark:border-white dark:text-white' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'"
-                    class="-mb-px shrink-0 px-4 py-3 text-sm font-medium whitespace-nowrap transition-colors"
-                >{{ __('Accès') }}</button>
-            @endcan
-        </div>
+        @php
+            $canUpdateUser = auth()->user()->can('update', $user);
+        @endphp
+        <x-tabs :tabs="array_filter([
+            'identification' => $canUpdateUser ? __('Identification') : null,
+            'hr' => auth()->user()->can('viewHr', $user) ? __('RH') : null,
+            'address' => $canUpdateUser ? __('Adresse') : null,
+            'account' => $canUpdateUser ? __('Compte') : null,
+            'access' => auth()->user()->can('assignPermissions', $user) ? __('Accès') : null,
+        ])" />
 
         @can('update', $user)
             {{-- Identification --}}
-            <div x-show="tab === 'identification'">
+            @if ($activeTab === 'identification')
+            <div>
                 <form wire:submit="saveAndClose" class="mt-6 max-w-2xl space-y-6">
                     <div class="grid gap-4 sm:grid-cols-2">
                         <flux:field>
@@ -158,11 +123,13 @@
                     </div>
                 </form>
             </div>
+            @endif
         @endcan
 
         @can('viewHr', $user)
             {{-- RH --}}
-            <div x-show="tab === 'hr'" x-cloak>
+            @if ($activeTab === 'hr')
+            <div>
                 <form wire:submit="saveAndClose" class="mt-6 max-w-2xl space-y-6">
                     <fieldset @disabled(auth()->user()->cannot('editHr', $user)) class="space-y-6">
                     <flux:field variant="inline">
@@ -296,11 +263,13 @@
                     @endcan
                 </form>
             </div>
+            @endif
         @endcan
 
         @can('update', $user)
             {{-- Adresse --}}
-            <div x-show="tab === 'address'" x-cloak>
+            @if ($activeTab === 'address')
+            <div>
                 <form wire:submit="saveAndClose" class="mt-6 max-w-2xl space-y-6">
                     <x-address-input prefix="address" :current-country="$address['country'] ?? 'CA'" />
 
@@ -309,11 +278,13 @@
                     </div>
                 </form>
             </div>
+            @endif
         @endcan
 
         @can('update', $user)
             {{-- Compte --}}
-            <div x-show="tab === 'account'" x-cloak>
+            @if ($activeTab === 'account')
+            <div>
                 <div class="mt-6 max-w-2xl space-y-6">
                     <div class="space-y-1.5 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm dark:border-zinc-700 dark:bg-zinc-800">
                         <div class="flex items-center justify-between">
@@ -398,11 +369,13 @@
                     </div>
                 </div>
             </div>
+            @endif
         @endcan
 
         {{-- Accès --}}
         @can('assignPermissions', $user)
-            <div x-show="tab === 'access'" x-cloak>
+            @if ($activeTab === 'access')
+            <div>
                 <form wire:submit="saveAndClose" class="mt-6 max-w-2xl space-y-6">
                     <flux:text class="text-sm text-zinc-500">
                         {{ __('Les permissions du rôle sont cochées par défaut. Cochez pour ajouter une permission, décochez pour en retirer une, même si elle vient du rôle. Vous ne pouvez modifier que les permissions que vous possédez.') }}
@@ -447,6 +420,7 @@
                     </div>
                 </form>
             </div>
+            @endif
         @endcan
     </div>
 </div>

@@ -2,9 +2,9 @@
 
 namespace App\Actions;
 
-use App\Enums\SupplierPaymentMethod;
 use App\Models\LedgerAccount;
 use App\Models\LedgerEntry;
+use App\Models\MerchantPaymentMethod;
 use App\Models\Supplier;
 use App\Models\SupplierInvoice;
 use App\Models\SupplierPayment;
@@ -19,8 +19,8 @@ use Illuminate\Support\Str;
 
 /**
  * Enregistre un paiement à un fournisseur (#132, ADR 0016), réparti sur ses factures, et son écriture : les comptes
- * fournisseurs sont débités au taux de chaque facture, le compte d'encaisse crédité du montant réellement déboursé en
- * CAD, l'escompte de paiement rapide crédité aux escomptes sur achats et l'écart au gain ou perte de change.
+ * fournisseurs sont débités au taux de chaque facture, le compte du mode de paiement (#172) crédité du montant
+ * réellement déboursé en CAD, l'escompte de paiement rapide crédité aux escomptes sur achats et l'écart au gain ou perte de change.
  */
 class RecordSupplierPayment
 {
@@ -29,13 +29,22 @@ class RecordSupplierPayment
      * @param  Money  $amountCad  Montant réellement déboursé en CAD (ignoré pour un fournisseur en CAD).
      *
      * @throws AuthorizationException sans la permission supplier_payments.create.
-     * @throws DomainException si une facture n'est pas du fournisseur, si un montant dépasse le solde dû ou si l'escompte
-     *                         ne s'applique pas.
+     * @throws DomainException si le mode est inactif ou ne convient pas à la devise du fournisseur, si une facture n'est
+     *                         pas du fournisseur, si un montant dépasse le solde dû ou si l'escompte ne s'applique pas.
      */
-    public function handle(User $user, Supplier $supplier, LedgerAccount $cashAccount, CarbonInterface $paidOn, SupplierPaymentMethod $method, ?string $reference, array $allocations, Money $amountCad): SupplierPayment
+    public function handle(User $user, Supplier $supplier, MerchantPaymentMethod $method, CarbonInterface $paidOn, ?string $reference, array $allocations, Money $amountCad): SupplierPayment
     {
         Gate::forUser($user)->authorize('supplier_payments.create');
 
+        if (! $method->is_active) {
+            throw new DomainException(__('Le mode de paiement :method est désactivé.', ['method' => $method->name]));
+        }
+
+        if ($method->isUsd() && $supplier->conversionRate() === '1') {
+            throw new DomainException(__('Le mode :method sort de l\'encaisse USD : il ne sert qu\'aux fournisseurs en devise.', ['method' => $method->name]));
+        }
+
+        $cashAccount = $method->cashAccount();
         $allocations = array_filter($allocations, fn (array $allocation): bool => $allocation['amount']->isPositive() || ($allocation['discount'] ?? false));
 
         if ($allocations === []) {
@@ -66,8 +75,8 @@ class RecordSupplierPayment
             $payment = SupplierPayment::create([
                 'supplier_id' => $supplier->id,
                 'ledger_account_id' => $cashAccount->id,
+                'merchant_payment_method_id' => $method->id,
                 'paid_on' => $paidOn,
-                'method' => $method,
                 'reference' => filled($reference) ? trim($reference) : null,
                 'amount' => $amount,
                 'amount_cad' => $amountCad,
@@ -87,7 +96,7 @@ class RecordSupplierPayment
             $discounts = Money::sum(array_map(fn (array $row): Money => $row['discount']->multiply($row['invoice']->exchange_rate), $rows));
 
             LedgerEntry::post(
-                Str::limit(__('Paiement :reference — :supplier', ['reference' => $payment->reference ?? $method->label(), 'supplier' => $supplier->name]), 250),
+                Str::limit(__('Paiement :reference — :supplier', ['reference' => $payment->reference ?? $method->name, 'supplier' => $supplier->name]), 250),
                 LedgerEntry::signedLines([
                     [LedgerAccount::forKey(LedgerAccount::ACCOUNTS_PAYABLE), $payable],
                     [$cashAccount, $amountCad->negate()],

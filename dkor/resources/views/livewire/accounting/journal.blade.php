@@ -1,66 +1,77 @@
 <div class="sm:p-6">
     <div class="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div class="flex items-center gap-2">
             <flux:heading level="1" size="xl">{{ __('Journal général') }}</flux:heading>
-            <flux:text class="mt-1 text-zinc-500">{{ __('Écritures manuelles pour ce qui n\'a pas de document dans l\'application : soldes d\'ouverture, dépôts des processeurs de paiement, virements, frais bancaires, paie. Une écriture ne se modifie pas : elle se renverse.') }}</flux:text>
+            <flux:tooltip :content="__('Écritures manuelles pour ce qui n\'a pas de document dans l\'application : soldes d\'ouverture, dépôts des processeurs de paiement, virements, frais bancaires, paie. Une écriture ne se modifie pas : elle se renverse.')">
+                <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+            </flux:tooltip>
         </div>
         @can('ledger.journal')
             <flux:button variant="primary" icon="plus" wire:click="openEntry">{{ __('Nouvelle écriture') }}</flux:button>
         @endcan
     </div>
 
-    <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
-        <flux:table :paginate="$entries">
-            <flux:table.columns>
-                <flux:table.column>{{ __('Date') }}</flux:table.column>
-                <flux:table.column>{{ __('Description') }}</flux:table.column>
-                <flux:table.column>{{ __('Compte') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Débit') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('Crédit') }}</flux:table.column>
-                <flux:table.column />
-            </flux:table.columns>
+    @if ($entries->isNotEmpty())
+        <div class="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm dark:border-zinc-700 dark:bg-zinc-900">
+            <flux:table :paginate="$entries">
+                <flux:table.columns>
+                    <flux:table.column class="max-sm:hidden">{{ __('Date') }}</flux:table.column>
+                    <flux:table.column class="max-sm:hidden">{{ __('Description') }}</flux:table.column>
+                    <flux:table.column>{{ __('Compte') }}</flux:table.column>
+                    <flux:table.column align="end">{{ __('Débit') }}</flux:table.column>
+                    <flux:table.column align="end">{{ __('Crédit') }}</flux:table.column>
+                    <flux:table.column />
+                </flux:table.columns>
 
-            <flux:table.rows>
-                @forelse ($entries as $entry)
-                    @foreach ($entry->ledgerEntry?->lines ?? [] as $line)
-                        <flux:table.row :key="'journal-'.$entry->id.'-'.$line->id">
-                            <flux:table.cell>{{ $loop->first ? $entry->entry_date->format('Y-m-d') : '' }}</flux:table.cell>
-                            <flux:table.cell>
-                                @if ($loop->first)
-                                    {{ $entry->description }}
-                                    <flux:text class="text-xs text-zinc-400">
-                                        {{ collect([$entry->document_number, $entry->store?->name, $entry->creator ? $entry->creator->firstname.' '.$entry->creator->lastname : null])->filter()->implode(' · ') }}
-                                    </flux:text>
-                                    @if ($entry->reversal)
-                                        <flux:badge size="sm" color="zinc">{{ __('Renversée le :date', ['date' => $entry->reversal->entry_date->format('Y-m-d')]) }}</flux:badge>
+                <flux:table.rows>
+                    @foreach ($entries as $entry)
+                        @foreach ($entry->ledgerEntry?->lines ?? [] as $line)
+                            <flux:table.row :key="'journal-'.$entry->id.'-'.$line->id" :class="$loop->first && ! $loop->parent->first ? 'border-t-2 border-zinc-200 dark:border-zinc-700' : ''">
+                                <flux:table.cell class="max-sm:hidden tabular-nums">{{ $loop->first ? $entry->entry_date->format('Y-m-d') : '' }}</flux:table.cell>
+                                <flux:table.cell class="max-sm:hidden">
+                                    @if ($loop->first)
+                                        <div class="max-w-72 truncate" title="{{ $entry->description }}">{{ $entry->description }}</div>
+                                        <flux:text class="text-xs text-zinc-400">
+                                            {{ collect([$entry->document_number, $entry->store?->name, $entry->creator ? $entry->creator->firstname.' '.$entry->creator->lastname : null])->filter()->implode(' · ') }}
+                                        </flux:text>
                                     @endif
-                                @endif
-                            </flux:table.cell>
-                            <flux:table.cell>{{ $line->account->code }} — {{ $line->account->name }}</flux:table.cell>
-                            <flux:table.cell align="end">{{ $line->debit->isZero() ? '' : $line->debit->format() }}</flux:table.cell>
-                            <flux:table.cell align="end">{{ $line->credit->isZero() ? '' : $line->credit->format() }}</flux:table.cell>
-                            <flux:table.cell align="end">
-                                @if ($loop->first && ! $entry->reversal && ! $entry->reverses_id)
-                                    @can('ledger.journal')
-                                        <flux:button size="xs" variant="ghost" icon="arrow-uturn-left" wire:click="reverse({{ $entry->id }})" wire:confirm="{{ __('Renverser cette écriture à la date d\'aujourd\'hui ?') }}">{{ __('Renverser') }}</flux:button>
-                                    @endcan
-                                @endif
-                            </flux:table.cell>
-                        </flux:table.row>
+                                </flux:table.cell>
+                                <flux:table.cell>
+                                    @if ($loop->first)
+                                        <div class="text-xs text-zinc-400 sm:hidden">{{ $entry->entry_date->format('Y-m-d') }} · {{ $entry->description }}</div>
+                                    @endif
+                                    {{ $line->account->code }} — {{ $line->account->name }}
+                                    @if ($loop->first && $entry->reversal)
+                                        <flux:badge size="sm" color="zinc" class="ms-1">{{ __('Renversée le :date', ['date' => $entry->reversal->entry_date->format('Y-m-d')]) }}</flux:badge>
+                                    @endif
+                                </flux:table.cell>
+                                <flux:table.cell align="end" class="tabular-nums">{{ $line->debit->isZero() ? '' : $line->debit->format() }}</flux:table.cell>
+                                <flux:table.cell align="end" class="tabular-nums">{{ $line->credit->isZero() ? '' : $line->credit->format() }}</flux:table.cell>
+                                <flux:table.cell align="end">
+                                    @if ($loop->first && ! $entry->reversal && ! $entry->reverses_id)
+                                        @can('ledger.journal')
+                                            <flux:tooltip :content="__('Renverser')">
+                                                <flux:button size="xs" variant="ghost" icon="arrow-uturn-left" :aria-label="__('Renverser')" wire:click="reverse({{ $entry->id }})" wire:confirm="{{ __('Renverser cette écriture à la date d\'aujourd\'hui ?') }}" />
+                                            </flux:tooltip>
+                                        @endcan
+                                    @endif
+                                </flux:table.cell>
+                            </flux:table.row>
+                        @endforeach
                     @endforeach
-                @empty
-                    <flux:table.row>
-                        <flux:table.cell colspan="6" class="py-12 text-center">
-                            <div class="flex flex-col items-center gap-2">
-                                <flux:icon name="pencil-square" class="h-8 w-8 text-zinc-300" />
-                                <flux:text class="text-zinc-400">{{ __('Aucune écriture manuelle.') }}</flux:text>
-                            </div>
-                        </flux:table.cell>
-                    </flux:table.row>
-                @endforelse
-            </flux:table.rows>
-        </flux:table>
-    </div>
+                </flux:table.rows>
+            </flux:table>
+        </div>
+
+        <div class="mt-3">
+            <flux:text class="text-sm text-zinc-400">{{ trans_choice(':count écriture|:count écritures', $entries->total()) }}</flux:text>
+        </div>
+    @else
+        <div class="flex flex-col items-center gap-2 py-12 text-center">
+            <flux:icon name="pencil-square" class="h-8 w-8 text-zinc-300" />
+            <flux:text class="text-zinc-400">{{ __('Aucune écriture manuelle.') }}</flux:text>
+        </div>
+    @endif
 
     <flux:modal wire:model="showEntry" class="w-full max-w-3xl">
         <form wire:submit="save" class="space-y-4">

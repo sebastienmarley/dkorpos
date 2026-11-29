@@ -5,6 +5,7 @@ namespace App\Livewire\Accounting;
 use App\Actions\BuildPayrollReport;
 use App\Actions\LockPayrollPeriod;
 use App\Models\PayrollPeriod;
+use App\Support\CsvDownload;
 use Carbon\CarbonImmutable;
 use Flux\Flux;
 use Illuminate\Contracts\View\View;
@@ -50,7 +51,7 @@ class Payroll extends Component
     }
 
     /**
-     * Rapport CSV (séparateur « ; », décimales avec virgule, UTF-8 avec BOM) pour Excel en français.
+     * Rapport CSV pour Excel en français (CsvDownload).
      */
     public function export(BuildPayrollReport $report): ?StreamedResponse
     {
@@ -67,35 +68,19 @@ class Payroll extends Component
         $rows = $report->handle($start);
         $end = PayrollPeriod::endFor($start);
         $filename = 'paie_'.$start->toDateString().'_'.$end->toDateString().'.csv';
-        $number = fn (float $value) => number_format($value, 2, ',', '');
 
-        return response()->streamDownload(function () use ($rows, $number): void {
-            $output = fopen('php://output', 'w');
-
-            if ($output === false) {
-                return;
-            }
-
-            fwrite($output, "\u{FEFF}");
-            fputcsv($output, [
-                __('Employé'), __('Heures travaillées'), __('Maladie payée (h)'), __('Formation (h)'),
-                __('Vacances à payer (h)'), __('Primes à verser ($)'), __('Commissions à verser ($)'),
-            ], ';', '"', '');
-
-            foreach ($rows as $row) {
-                fputcsv($output, [
-                    $row['user']->lastname.', '.$row['user']->firstname,
-                    $number($row['worked_hours']),
-                    $number($row['sick_paid_hours']),
-                    $number($row['training_hours']),
-                    $number($row['vacation_hours']),
-                    $number($row['bonus']),
-                    $number($row['commission']),
-                ], ';', '"', '');
-            }
-
-            fclose($output);
-        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+        return CsvDownload::make($filename, [
+            __('Employé'), __('Heures travaillées'), __('Maladie payée (h)'), __('Formation (h)'),
+            __('Vacances à payer (h)'), __('Primes à verser ($)'), __('Commissions à verser ($)'),
+        ], $rows->map(fn (array $row): array => [
+            $row['user']->lastname.', '.$row['user']->firstname,
+            CsvDownload::number($row['worked_hours']),
+            CsvDownload::number($row['sick_paid_hours']),
+            CsvDownload::number($row['training_hours']),
+            CsvDownload::number($row['vacation_hours']),
+            CsvDownload::number($row['bonus']),
+            CsvDownload::number($row['commission']),
+        ])->values()->all());
     }
 
     /**
