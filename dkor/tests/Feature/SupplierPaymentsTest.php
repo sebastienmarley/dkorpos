@@ -70,6 +70,21 @@ it('liste les factures dues par fournisseur et signale les escomptes qui arriven
         ->assertViewHas('totalCad', fn (Money $total): bool => $total->cents() === 10000 && $total->cents() === -payablesBalance(LedgerAccount::ACCOUNTS_PAYABLE));
 });
 
+it('mène chaque facture due à sa fiche, seulement avec invoices.view', function () {
+    $supplier = Supplier::factory()->create(['type' => SupplierType::Product]);
+    $invoice = invoiceFor($supplier, 'F-1', '100');
+    $invoiceUrl = route('accounting.invoices.show', $invoice);
+
+    Livewire::test(Payables::class)->assertSeeHtml('data-href="'.$invoiceUrl.'"');
+
+    $payer = User::factory()->withRole('salesman')->create();
+    $payer->givePermissionTo('supplier_payments.view');
+
+    Livewire::actingAs($payer)->test(Payables::class)
+        ->assertSee('F-1')
+        ->assertDontSeeHtml($invoiceUrl);
+});
+
 it('répartit un paiement sur plusieurs factures et passe son écriture', function () {
     $supplier = Supplier::factory()->create(['type' => SupplierType::Product]);
     $first = invoiceFor($supplier, 'F-1', '100');
