@@ -7,7 +7,8 @@
     Ctrl/Cmd + clic ouvre la fiche dans un nouvel onglet et un texte sélectionné ne déclenche rien.
     Garder un vrai lien dans la ligne (ex. sur le nom) pour le clavier et les lecteurs d'écran.
 
-    Ajoute une dernière cellule avec un chevron : prévoir une colonne vide <flux:table.column />.
+    Ajoute une dernière cellule avec un chevron : prévoir une colonne vide <flux:table.column />. Pour un document
+    étalé sur plusieurs lignes (ex. une écriture et ses comptes), :chevron="$loop->first" ne le montre qu'une fois.
 
     Usage :
         <x-table.row-link :key="$user->id" :href="$canOpen ? route('users.show', $user) : null">
@@ -20,6 +21,7 @@
     'href' => null,
     'action' => null,
     'key' => null,
+    'chevron' => true,
 ])
 
 @if ($href)
@@ -39,7 +41,9 @@
         {{ $slot }}
 
         <flux:table.cell class="w-0 pe-3">
-            <flux:icon name="chevron-right" variant="mini" class="text-zinc-400" />
+            @if ($chevron)
+                <flux:icon name="chevron-right" variant="mini" class="text-zinc-400" />
+            @endif
         </flux:table.cell>
     </flux:table.row>
 @elseif ($action)
@@ -57,7 +61,9 @@
         {{ $slot }}
 
         <flux:table.cell class="w-0 pe-3">
-            <flux:icon name="chevron-right" variant="mini" class="text-zinc-400" />
+            @if ($chevron)
+                <flux:icon name="chevron-right" variant="mini" class="text-zinc-400" />
+            @endif
         </flux:table.cell>
     </flux:table.row>
 @else
