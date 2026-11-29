@@ -159,6 +159,17 @@ class SupplierInvoice extends Model
         return $this->invoice_total->minus($this->credit_requested);
     }
 
+    /**
+     * Écritures de la facture (#177) : la facture, sa note de crédit reçue, et les paiements qui la règlent avec leurs
+     * annulations.
+     *
+     * @return Builder<LedgerEntry>
+     */
+    public function ledgerEntries(): Builder
+    {
+        return LedgerEntry::forDocument($this, [SupplierPayment::class => $this->paymentAllocations()->select('supplier_payment_id')]);
+    }
+
     /** @return HasMany<SupplierPaymentAllocation, $this> */
     public function paymentAllocations(): HasMany
     {

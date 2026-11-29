@@ -302,6 +302,13 @@
         @endif
     @endcan
 
+    {{-- Écritures au grand livre (#177) --}}
+    @can('ledger.view')
+        <div class="mb-6">
+            <livewire:accounting.document-entries :document="$order" :key="'ledger-order-'.$order->id" />
+        </div>
+    @endcan
+
     @can('customer_orders.assign_salespeople')
         <flux:modal wire:model="showSalespeopleModal" class="w-full max-w-lg">
             <flux:heading class="mb-1">{{ __('Vendeurs') }}</flux:heading>

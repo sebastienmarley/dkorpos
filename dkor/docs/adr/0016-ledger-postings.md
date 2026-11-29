@@ -218,6 +218,12 @@ et les taxes s'exportent en CSV, comme les Comptes à payer (factures ouvertes, 
 devise et en CAD) et la Paie. Tous les exports passent par `CsvDownload` (#176) : UTF-8 avec BOM, point-virgule,
 virgule décimale, filtres actifs appliqués.
 
+La fiche d'une facture fournisseur, d'une réception et d'une commande client montre ses **écritures au grand
+livre** (#177, `ledger.view`) dans un encadré replié qui ne les charge qu'à l'ouverture. Chaque document les trouve
+par `ledgerEntries()` (`LedgerEntry::forDocument()`) : celles qui le référencent, plus celles de ses documents liés
+(les paiements d'une facture et leurs annulations, les renversements des lignes d'une réception, les paiements,
+remboursements et crédits d'une commande).
+
 La page **Comptes clients** (`receivables.view`, `ReceivablesReport`, #175) donne, par client, le dû (Comptes
 clients), les dépôts (Dépôts de clients) et le crédit au compte (Crédits de clients), lus au grand livre : une
 écriture est rattachée à son client par sa référence (la commande, ou le paiement de la commande). Les écritures sans

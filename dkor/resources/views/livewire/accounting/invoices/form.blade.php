@@ -114,6 +114,10 @@
         </div>
 
         @include('livewire.accounting.invoices.partials.payments')
+
+        @can('ledger.view')
+            <livewire:accounting.document-entries :document="$invoice" :key="'ledger-invoice-'.$invoice->id" />
+        @endcan
     @else
         @can('invoices.create')
             <form wire:submit="save" class="space-y-6">
