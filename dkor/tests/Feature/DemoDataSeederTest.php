@@ -49,6 +49,14 @@ it('crée des données de démonstration dont le grand livre concorde avec les d
         ->and(ProductDemo::query()->exists())->toBeTrue()
         ->and(ProductClearance::query()->exists())->toBeTrue();
 
+    // Des démonstrateurs restent en salle de montre, et certains vendus sont des modèles de plancher en liquidation.
+    $clearanceDemos = ProductDemo::query()->get()->filter(
+        fn (ProductDemo $demo): bool => ProductClearance::query()->where('product_id', $demo->product_id)->where('store_id', $demo->store_id)->exists()
+    );
+    expect(ProductDemo::query()->available()->count())->toBeGreaterThanOrEqual(10)
+        ->and($clearanceDemos->contains(fn (ProductDemo $demo): bool => $demo->isTaken()))->toBeTrue()
+        ->and($clearanceDemos->contains(fn (ProductDemo $demo): bool => ! $demo->isTaken()))->toBeTrue();
+
     foreach (array_keys(config('access.roles')) as $role) {
         expect(User::role($role)->exists())->toBeTrue("Aucun employé avec le rôle {$role}");
     }

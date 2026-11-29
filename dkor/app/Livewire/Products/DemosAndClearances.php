@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Products;
 
+use App\Enums\InventoryMovementType;
+use App\Enums\InventoryStatus;
 use App\Enums\StoreType;
+use App\Models\InventoryMovement;
 use App\Models\InventoryStock;
 use App\Models\Product;
 use App\Models\ProductClearance;
@@ -23,6 +26,13 @@ class DemosAndClearances extends Component
 {
     public Product $product;
 
+    /** Magasin où des articles du stock en main passent en démo. */
+    public ?int $moveToDemoStoreId = null;
+
+    public string $moveToDemoQuantity = '1';
+
+    public string $moveToDemoNote = '';
+
     public ?int $demoStoreId = null;
 
     public string $demoPrice = '';
@@ -40,6 +50,48 @@ class DemosAndClearances extends Component
         $this->clearancePrices = $product->clearances()->active()->pluck('price', 'store_id')
             ->map(fn (Money $price): string => $price->toDecimal())
             ->all();
+    }
+
+    public function openMoveToDemoForm(int $storeId): void
+    {
+        $this->authorizeMoveStore($storeId);
+
+        $this->reset(['moveToDemoQuantity', 'moveToDemoNote']);
+        $this->moveToDemoStoreId = $storeId;
+        $this->resetValidation();
+    }
+
+    /**
+     * Crée des démonstrateurs : des articles du stock en main du magasin passent en démo (ADR 0011, ADR 0018).
+     */
+    public function moveToDemo(): void
+    {
+        $this->authorizeMoveStore((int) $this->moveToDemoStoreId);
+
+        $this->validate([
+            'moveToDemoQuantity' => ['required', 'integer', 'min:1', 'max:99999'],
+            'moveToDemoNote' => ['nullable', 'string', 'max:255'],
+        ], attributes: ['moveToDemoQuantity' => __('quantité'), 'moveToDemoNote' => __('note')]);
+
+        try {
+            InventoryMovement::record(
+                $this->product,
+                (int) $this->moveToDemoStoreId,
+                InventoryStatus::InStock,
+                InventoryStatus::InDemo,
+                (int) $this->moveToDemoQuantity,
+                InventoryMovementType::Transfer,
+                note: trim($this->moveToDemoNote),
+            );
+        } catch (DomainException $exception) {
+            $this->addError('moveToDemoQuantity', $exception->getMessage());
+
+            return;
+        }
+
+        $this->moveToDemoStoreId = null;
+        $this->dispatch('inventory-moved');
+        Flux::toast(text: __('Article passé en démo.'), variant: 'success');
     }
 
     public function openDemoForm(int $storeId): void
@@ -115,6 +167,18 @@ class DemosAndClearances extends Component
         return (auth()->user()?->can('clearances.manage') ?? false) && auth()->user()->canActForStore($storeId);
     }
 
+    /** L'usager passe des articles en démo dans ce magasin (ADR 0013). */
+    public function canMoveToDemo(int $storeId): bool
+    {
+        return (auth()->user()?->can('inventory.move') ?? false) && auth()->user()->canActForStore($storeId);
+    }
+
+    private function authorizeMoveStore(int $storeId): void
+    {
+        $this->authorize('inventory.move');
+        abort_unless(auth()->user()->canActForStore($storeId) && $this->stockStores()->contains('id', $storeId), 403);
+    }
+
     private function authorizeStore(int $storeId): void
     {
         $this->authorize('clearances.manage');
@@ -128,22 +192,23 @@ class DemosAndClearances extends Component
     }
 
     /**
-     * @return SupportCollection<int, array{store: Store, inDemo: int, demos: Collection<int, ProductDemo>, clearance: ?ProductClearance}>
+     * @return SupportCollection<int, array{store: Store, inStock: int, inDemo: int, demos: Collection<int, ProductDemo>, clearance: ?ProductClearance}>
      */
     public function getStoreRows(): SupportCollection
     {
-        $stocks = InventoryStock::query()->where('product_id', $this->product->id)->pluck('quantity_in_demo', 'store_id');
+        $stocks = InventoryStock::query()->where('product_id', $this->product->id)->get(['store_id', 'quantity_in_stock', 'quantity_in_demo'])->keyBy('store_id');
         $demos = $this->product->demos()->with(['lines' => fn ($query) => $query->with('order')->orderBy('id')])->orderBy('id')->get()->groupBy('store_id');
         $clearances = $this->product->clearances()->active()->get()->keyBy('store_id');
 
         return $this->stockStores()
             ->map(fn (Store $store): array => [
                 'store' => $store,
-                'inDemo' => (int) ($stocks[$store->id] ?? 0),
+                'inStock' => (int) $stocks->get($store->id)?->quantity_in_stock,
+                'inDemo' => (int) $stocks->get($store->id)?->quantity_in_demo,
                 'demos' => $demos->get($store->id, new Collection),
                 'clearance' => $clearances->get($store->id),
             ])
-            ->filter(fn (array $row): bool => $row['inDemo'] > 0 || $row['demos']->isNotEmpty() || $row['clearance'] !== null || $this->canManage($row['store']->id))
+            ->filter(fn (array $row): bool => $row['inDemo'] > 0 || $row['demos']->isNotEmpty() || $row['clearance'] !== null || $this->canManage($row['store']->id) || $this->canMoveToDemo($row['store']->id))
             ->values();
     }
 

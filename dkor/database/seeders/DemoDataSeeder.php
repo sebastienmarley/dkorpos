@@ -162,6 +162,9 @@ class DemoDataSeeder extends Seeder
 
     private int $orderCount = 0;
 
+    /** Ventes de démonstrateur faites jusqu'ici. */
+    private int $demoSales = 0;
+
     public function run(): void
     {
         $this->admin = User::query()->where('email', 'testadmin@dkor.ca')->first() ?? $this->seedBase();
@@ -324,14 +327,14 @@ class DemoDataSeeder extends Seeder
     }
 
     /** @return array<string, string> */
-    private function address(string $civic, string $street, string $city, string $postalCode): array
+    private function address(string $civic, string $street, string $city, string $postalCode, string $province = 'QC', string $country = 'CA'): array
     {
         return [
             'address_civic' => $civic,
             'address_street' => $street,
             'address_city' => $city,
-            'address_province' => 'QC',
-            'address_country' => 'CA',
+            'address_province' => $province,
+            'address_country' => $country,
             'address_postal_code' => $postalCode,
         ];
     }
@@ -483,26 +486,27 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Huit fournisseurs de produits (deux en USD) de quinze produits chacun. Rimouski tient tout le catalogue ;
+     * Dix fournisseurs de produits (sept québécois en CAD, trois américains en USD) de quinze produits chacun. Rimouski tient tout le catalogue ;
      * Rivière-du-Loup, deux produits sur trois : le reste lui arrive par transfert ou par commande.
      */
     private function setUpSuppliersAndProducts(): void
     {
         $this->info('Fournisseurs et produits…');
+        $cad = Currency::query()->where('code', 'CAD')->firstOrFail();
         $usd = Currency::query()->where('code', 'USD')->firstOrFail();
 
         $this->productSuppliers = collect([
-            ['name' => 'Meubles Laurentides', 'early_payment_discount_percent' => 2, 'early_payment_discount_days' => 10],
-            ['name' => 'Matelas Boréal'],
-            ['name' => 'Luminaires Saint-Laurent'],
-            ['name' => 'Décor Charlevoix'],
-            ['name' => 'Meubles Bas-du-Fleuve', 'early_payment_discount_percent' => 1, 'early_payment_discount_days' => 15],
-            ['name' => 'Tapis et Textiles Gaspésie'],
-            ['name' => 'Ashford Furniture (USD)', 'currency_id' => $usd->id],
-            ['name' => 'Carolina Outdoor (USD)', 'currency_id' => $usd->id],
-            ['name' => 'Électro Côte-Nord'],
-            ['name' => 'Great Lakes Appliances (USD)', 'currency_id' => $usd->id],
-        ])->map(fn (array $attributes): Supplier => Supplier::factory()->create([...$attributes, 'type' => SupplierType::Product, 'base_multiplier' => 2, 'address_province' => 'QC']));
+            ['name' => 'Meubles Laurentides', 'early_payment_discount_percent' => 2, 'early_payment_discount_days' => 10, ...$this->address('1250', 'boulevard Monseigneur-Dubois', 'Saint-Jérôme', 'J7Y3L8')],
+            ['name' => 'Matelas Boréal', ...$this->address('3400', 'boulevard Talbot', 'Saguenay', 'G7H5C1')],
+            ['name' => 'Luminaires Saint-Laurent', ...$this->address('880', 'rue Notre-Dame Est', 'Trois-Rivières', 'G8T4J2')],
+            ['name' => 'Décor Charlevoix', ...$this->address('245', 'rue John-Nairne', 'La Malbaie', 'G5A1X4')],
+            ['name' => 'Meubles Bas-du-Fleuve', 'early_payment_discount_percent' => 1, 'early_payment_discount_days' => 15, ...$this->address('360', 'rue des Gouverneurs', 'Rimouski', 'G5M1B6')],
+            ['name' => 'Tapis et Textiles Gaspésie', ...$this->address('92', 'boulevard de Gaspé', 'Gaspé', 'G4X1A9')],
+            ['name' => 'Ashford Furniture (USD)', 'currency_id' => $usd->id, ...$this->address('1520', 'Model Farm Road', 'High Point', '27260', 'NC', 'US')],
+            ['name' => 'Carolina Outdoor (USD)', 'currency_id' => $usd->id, ...$this->address('415', 'Lenoir Rhyne Boulevard', 'Hickory', '28601', 'NC', 'US')],
+            ['name' => 'Électro Côte-Nord', ...$this->address('630', 'boulevard Laflèche', 'Baie-Comeau', 'G5C1C5')],
+            ['name' => 'Great Lakes Appliances (USD)', 'currency_id' => $usd->id, ...$this->address('2800', 'Patterson Avenue', 'Grand Rapids', '49512', 'MI', 'US')],
+        ])->map(fn (array $attributes): Supplier => Supplier::factory()->create(['currency_id' => $cad->id, ...$attributes, 'type' => SupplierType::Product, 'base_multiplier' => 1]));
 
         // Préfixe des modèles fournisseurs (LAU-1001…), dans l'ordre des fournisseurs : les listes de prix de démo
         // (database/seeders/price-lists) retrouvent ainsi les produits.
@@ -511,9 +515,9 @@ class DemoDataSeeder extends Seeder
         // Les deux derniers fournisseurs ne vendent que des électroménagers, les autres que des meubles et du décor.
         $applianceSupplierIds = $this->productSuppliers->slice(-2)->pluck('id')->all();
 
-        $this->customSupplier = Supplier::factory()->create(['name' => 'Atelier Sur Mesure Gaspésie', 'type' => SupplierType::Product, 'custom_made' => true, 'base_multiplier' => 2]);
-        $this->serviceSupplier = Supplier::factory()->create(['name' => 'Installations Pro-Bas-Saint-Laurent', 'type' => SupplierType::Service]);
-        $this->carrier = Supplier::factory()->create(['name' => 'Transport Purolator', 'type' => SupplierType::Shipping]);
+        $this->customSupplier = Supplier::factory()->create(['name' => 'Atelier Sur Mesure Gaspésie', 'type' => SupplierType::Product, 'custom_made' => true, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('148', 'boulevard Perron Est', 'New Richmond', 'G0C2B0')]);
+        $this->serviceSupplier = Supplier::factory()->create(['name' => 'Installations Pro-Bas-Saint-Laurent', 'type' => SupplierType::Service, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('55', 'rue Saint-Germain Ouest', 'Rimouski', 'G5L4B4')]);
+        $this->carrier = Supplier::factory()->create(['name' => 'Transport Purolator', 'type' => SupplierType::Shipping, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('180', 'rue des Prairies', 'Rimouski', 'G5L9E4')]);
 
         // Famille de produit => [département, catégorie, coût min., coût max., longueur, largeur, hauteur, poids].
         $families = [
@@ -751,36 +755,45 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Dans chaque entrepôt : six articles placés en salle de montre avec leur fiche de démonstrateur (un sur trois
-     * « tel quel »), deux autres en démo sans fiche, et cinq produits en liquidation (dont une qui prendra fin).
+     * Dans chaque entrepôt : dix articles placés en salle de montre avec leur fiche de démonstrateur (un sur trois
+     * « tel quel »), deux autres en démo sans fiche, et cinq produits en liquidation (dont une qui prendra fin). Trois
+     * des produits en liquidation ont aussi leur modèle de plancher en démonstrateur, sous le prix de liquidation.
      */
     private function setUpDemosAndClearances(): void
     {
         $this->info('Démonstrateurs et liquidations…');
-        $notes = ['Égratignure sur le côté gauche', 'Tissu légèrement décoloré', 'Modèle de plancher, très bon état', 'Petite marque sur le dessus', 'Coussin à remplacer', 'Sans boîte d\'origine'];
+        $notes = ['Égratignure sur le côté gauche', 'Tissu légèrement décoloré', 'Modèle de plancher, très bon état', 'Petite marque sur le dessus', 'Coussin à remplacer', 'Sans boîte d\'origine', 'Bois éraflé au coin avant', 'Quincaillerie dépareillée', 'Légère tache sur l\'accoudoir', 'Emballage ouvert, jamais utilisé'];
 
         foreach ($this->stockStores as $store) {
             $productIds = InventoryStock::query()->where('store_id', $store->id)->where('quantity_in_stock', '>=', 2)->pluck('product_id')->all();
-            $chosen = fake()->randomElements($productIds, min(13, count($productIds)));
+            $chosen = fake()->randomElements($productIds, min(17, count($productIds)));
 
-            foreach (array_slice($chosen, 0, 8) as $position => $productId) {
+            foreach (array_slice($chosen, 0, 12) as $position => $productId) {
                 $product = $this->products[$productId];
-                InventoryMovement::record($product, $store->id, InventoryStatus::InStock, InventoryStatus::InDemo, 1, InventoryMovementType::Transfer, note: 'Placé en salle de montre', userId: $this->admin->id);
+                $this->placeInShowroom($product, $store);
 
-                if ($position < 6) {
+                if ($position < 10) {
                     $product->declareDemo($store->id, $this->roundedPrice($product->selling_price->multiply('0.7')), $notes[$position], $position % 3 === 0);
                 }
             }
 
-            foreach (array_slice($chosen, 8) as $position => $productId) {
+            foreach (array_slice($chosen, 12) as $position => $productId) {
                 $product = $this->products[$productId];
-                $product->clearAt($store->id, $this->roundedPrice($product->selling_price->multiply('0.6')));
+                $clearance = $product->clearAt($store->id, $this->roundedPrice($product->selling_price->multiply('0.6')));
 
                 if ($position === 0) {
                     $this->at(60, fn () => $product->endClearanceAt($store->id));
+                } elseif ($position <= 3) {
+                    $this->placeInShowroom($product, $store);
+                    $product->declareDemo($store->id, $this->roundedPrice($clearance->price->multiply('0.85')), 'Fin de série, modèle de plancher', true);
                 }
             }
         }
+    }
+
+    private function placeInShowroom(Product $product, Store $store): void
+    {
+        InventoryMovement::record($product, $store->id, InventoryStatus::InStock, InventoryStatus::InDemo, 1, InventoryMovementType::Transfer, note: 'Placé en salle de montre', userId: $this->admin->id);
     }
 
     /** Prix arrondi aux 5 $, jamais sous 5 $. */
@@ -1106,14 +1119,20 @@ class DemoDataSeeder extends Seeder
     }
 
     /**
-     * Vente d'un démonstrateur libre de l'entrepôt de la commande, avec parfois un autre article, ramassés aussitôt.
-     * Une fois sur deux, la vente est un ramassage ordinaire : des démonstrateurs restent en salle de montre.
+     * Vente d'un démonstrateur libre de l'entrepôt de la commande, avec parfois un autre article, ramassés aussitôt :
+     * une fois sur trois, le modèle de plancher d'un produit en liquidation. Une fois sur deux, la vente est un
+     * ramassage ordinaire : des démonstrateurs restent en salle de montre.
      */
     private function demo(CustomerOrder $order): void
     {
-        $demo = $this->orderCount % 32 < 16
-            ? ProductDemo::query()->available()->where('store_id', $order->stockStoreId())->orderBy('id')->first()
-            : null;
+        $demos = ProductDemo::query()->available()->where('store_id', $order->stockStoreId())->orderBy('id');
+        $clearedProductIds = ProductClearance::query()->active()->where('store_id', $order->stockStoreId())->select('product_id');
+
+        $demo = match (true) {
+            $this->orderCount % 32 >= 16 => null,
+            $this->demoSales++ % 3 === 0 => (clone $demos)->whereIn('product_id', $clearedProductIds)->first() ?? $demos->first(),
+            default => (clone $demos)->whereNotIn('product_id', $clearedProductIds)->first() ?? $demos->first(),
+        };
 
         if ($demo === null) {
             $this->pickup($order);

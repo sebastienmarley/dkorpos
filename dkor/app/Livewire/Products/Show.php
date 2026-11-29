@@ -24,6 +24,7 @@ use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -361,6 +362,12 @@ class Show extends Component
         $this->height = $this->product->height !== null ? (string) $this->product->height : '';
         $this->weight = $this->product->weight !== null ? (string) $this->product->weight : '';
     }
+
+    /**
+     * Un démonstrateur créé dans l'onglet inventaire change le stock : la fiche se génère de nouveau pour l'afficher.
+     */
+    #[On('inventory-moved')]
+    public function refreshInventory(): void {}
 
     /**
      * Seul l'onglet actif est généré : les données des autres onglets ne sont lues que lorsqu'on les ouvre.

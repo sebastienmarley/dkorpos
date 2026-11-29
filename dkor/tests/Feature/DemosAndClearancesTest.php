@@ -2,10 +2,13 @@
 
 use App\Enums\CustomerOrderLineStatus;
 use App\Enums\DefectiveResolution;
+use App\Enums\InventoryMovementType;
+use App\Enums\InventoryStatus;
 use App\Livewire\CustomerOrders\Show;
 use App\Livewire\Products\DemosAndClearances;
 use App\Models\CustomerOrder;
 use App\Models\CustomerPaymentMethod;
+use App\Models\InventoryMovement;
 use App\Models\InventoryStock;
 use App\Models\InventoryUnit;
 use App\Models\Product;
@@ -208,6 +211,56 @@ describe('écrans', function () {
 
         expect(ProductDemo::query()->sole())->price->toBeMoney(69900)->note->toBe('Porte bosselée')->is_as_is->toBeTrue()
             ->and($product->activeClearanceAt($this->store->id)?->price)->toBeMoney(8000);
+    });
+
+    it('crée un démonstrateur en passant un article du stock en main à la démo depuis la fiche produit', function () {
+        $this->user->givePermissionTo('inventory.move');
+        $product = productWithStock($this->store->id, 3);
+
+        Livewire::test(DemosAndClearances::class, ['product' => $product])
+            ->call('openMoveToDemoForm', $this->store->id)
+            ->set('moveToDemoQuantity', '2')
+            ->set('moveToDemoNote', 'Salle d\'exposition')
+            ->call('moveToDemo')
+            ->assertHasNoErrors()
+            ->assertDispatched('inventory-moved')
+            ->assertSet('moveToDemoStoreId', null);
+
+        expect($product->stockAt($this->store->id))->quantity_in_stock->toBe(1)->quantity_in_demo->toBe(2)
+            ->and(InventoryMovement::query()->sole())
+            ->from_status->toBe(InventoryStatus::InStock)
+            ->to_status->toBe(InventoryStatus::InDemo)
+            ->type->toBe(InventoryMovementType::Transfer)
+            ->note->toBe('Salle d\'exposition');
+    });
+
+    it('refuse de passer en démo plus que le stock en main', function () {
+        $this->user->givePermissionTo('inventory.move');
+        $product = productWithStock($this->store->id, 1);
+
+        Livewire::test(DemosAndClearances::class, ['product' => $product])
+            ->call('openMoveToDemoForm', $this->store->id)
+            ->set('moveToDemoQuantity', '2')
+            ->call('moveToDemo')
+            ->assertHasErrors('moveToDemoQuantity');
+
+        expect($product->stockAt($this->store->id))->quantity_in_stock->toBe(1)->quantity_in_demo->toBe(0);
+    });
+
+    it('refuse de créer un démonstrateur sans la permission de déplacer l\'inventaire ou pour un autre magasin', function () {
+        $otherStore = Store::factory()->create();
+        $product = productWithStock($this->store->id, 1);
+
+        Livewire::test(DemosAndClearances::class, ['product' => $product])
+            ->call('openMoveToDemoForm', $this->store->id)
+            ->assertForbidden();
+
+        $this->user->givePermissionTo('inventory.move');
+
+        Livewire::test(DemosAndClearances::class, ['product' => $product])
+            ->set('moveToDemoStoreId', $otherStore->id)
+            ->call('moveToDemo')
+            ->assertForbidden();
     });
 
     it('refuse la gestion sans la permission ou pour un autre magasin', function () {

@@ -101,3 +101,14 @@ it('masque les devises archivées du sélecteur sauf celle du fournisseur', func
         ->assertSee('CCC')
         ->assertDontSee('BBB');
 });
+
+it('traite un fournisseur dont la devise vaut 1 comme un fournisseur en dollars canadiens', function () {
+    $supplier = Supplier::factory()->for(Currency::factory()->create(['code' => 'CAD', 'rate' => 1]))->create();
+    $supplier->currency->setRawAttributes([...$supplier->currency->getAttributes(), 'rate' => '1.000000'], true);
+
+    expect($supplier->conversionRate())->toBe('1');
+
+    $supplier->currency->setRawAttributes([...$supplier->currency->getAttributes(), 'rate' => '1.350000'], true);
+
+    expect($supplier->conversionRate())->toBe('1.350000');
+});
