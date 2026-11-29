@@ -27,7 +27,7 @@
                     <flux:table.column>{{ __('Produit') }}</flux:table.column>
                     <flux:table.column align="end">{{ __('Quantité') }}</flux:table.column>
                     <flux:table.column align="end">{{ __('Coût réel') }}</flux:table.column>
-                    <flux:table.column align="end">{{ __('Total') }}</flux:table.column>
+                    <flux:table.column align="end" class="max-sm:hidden">{{ __('Total') }}</flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
                     @foreach ($invoice->lines as $invoiceLine)
@@ -40,7 +40,7 @@
                                 @endif
                             </flux:table.cell>
                             <flux:table.cell align="end">{{ $invoiceLine->unit_cost->format() }}</flux:table.cell>
-                            <flux:table.cell align="end">{{ $invoiceLine->total->format() }}</flux:table.cell>
+                            <flux:table.cell align="end" class="max-sm:hidden">{{ $invoiceLine->total->format() }}</flux:table.cell>
                         </flux:table.row>
                     @endforeach
                 </flux:table.rows>
@@ -138,16 +138,16 @@
                     <flux:table>
                         <flux:table.columns>
                             <flux:table.column>{{ $isService ? __('Description') : __('Produit') }}</flux:table.column>
-                            <flux:table.column>{{ __('Commande') }}</flux:table.column>
+                            <flux:table.column class="max-md:hidden">{{ __('Commande') }}</flux:table.column>
                             <flux:table.column align="end">{{ __('Quantité') }}</flux:table.column>
                             <flux:table.column align="end">{{ __('Coût réel') }}</flux:table.column>
-                            <flux:table.column align="end">{{ __('Total') }}</flux:table.column>
+                            <flux:table.column align="end" class="max-sm:hidden">{{ __('Total') }}</flux:table.column>
                         </flux:table.columns>
                         <flux:table.rows>
                             @foreach ($lines as $line)
                                 <flux:table.row :key="$line->id">
                                     <flux:table.cell variant="strong">{{ $line->supplier_label }}</flux:table.cell>
-                                    <flux:table.cell>{{ $line instanceof \App\Models\ReceptionLine ? $line->orderLine->order->number : $line->order->number }}</flux:table.cell>
+                                    <flux:table.cell class="max-md:hidden">{{ $line instanceof \App\Models\ReceptionLine ? $line->orderLine->order->number : $line->order->number }}</flux:table.cell>
                                     <flux:table.cell align="end">
                                         {{ $line->billable_quantity }}
                                         @if ($line->quantity_short > 0)
@@ -158,7 +158,7 @@
                                         <flux:input wire:model.live.debounce.400ms="unitCosts.{{ $line->id }}" type="number" min="0" step="0.01" class="w-28 max-sm:min-w-32" />
                                         <flux:error name="unitCosts.{{ $line->id }}" />
                                     </flux:table.cell>
-                                    <flux:table.cell align="end">{{ (isset($unitCosts[$line->id]) ? (\App\Support\Money::tryParse($unitCosts[$line->id]) ?? \App\Support\Money::zero()) : $line->unit_cost)->times($line->billable_quantity)->format() }}</flux:table.cell>
+                                    <flux:table.cell align="end" class="max-sm:hidden">{{ (isset($unitCosts[$line->id]) ? (\App\Support\Money::tryParse($unitCosts[$line->id]) ?? \App\Support\Money::zero()) : $line->unit_cost)->times($line->billable_quantity)->format() }}</flux:table.cell>
                                 </flux:table.row>
                             @endforeach
                         </flux:table.rows>
@@ -217,14 +217,18 @@
                         @endif
                         @if ($totals['credit_requested']->isPositive())
                             <div class="flex justify-between border-t border-zinc-200 pt-2 dark:border-zinc-700">
-                                <dt>{{ __('Demande de crédit (manquants)') }}</dt>
+                                <dt class="inline-flex items-center gap-1.5">
+                                    {{ __('Demande de crédit (manquants)') }}
+                                    <flux:tooltip :content="__('Les manquants sont facturés par le fournisseur : la facture balance avec le total calculé, et le crédit demandé ramène le net à ce qui a été reçu.')">
+                                        <flux:icon name="information-circle" variant="mini" class="text-zinc-400" />
+                                    </flux:tooltip>
+                                </dt>
                                 <dd>{{ $totals['credit_requested']->negate()->format() }}</dd>
                             </div>
                             <div class="flex justify-between font-medium">
                                 <dt>{{ __('Net après crédit') }}</dt>
                                 <dd>{{ (\App\Support\Money::tryParse($invoiceTotal) ?? \App\Support\Money::zero())->minus($totals['credit_requested'])->format() }}</dd>
                             </div>
-                            <flux:text class="pt-1 text-xs text-zinc-500">{{ __('Les manquants sont facturés par le fournisseur : la facture balance avec le total calculé, et le crédit demandé ramène le net à ce qui a été reçu.') }}</flux:text>
                         @endif
                     </dl>
                 </div>
