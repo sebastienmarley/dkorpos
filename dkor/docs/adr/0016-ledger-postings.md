@@ -215,6 +215,14 @@ l'ensemble : la balance de vérification (ouverture, débits, crédits, clôture
 (solde courant, lien vers le document source) et les taxes perçues, payées et nettes par taxe, avec les numéros
 d'inscription. La balance et le détail des écritures s'exportent en CSV (point-virgule, virgule décimale).
 
+La page **Comptes clients** (`receivables.view`, `ReceivablesReport`, #175) donne, par client, le dû (Comptes
+clients), les dépôts (Dépôts de clients) et le crédit au compte (Crédits de clients), lus au grand livre : une
+écriture est rattachée à son client par sa référence (la commande, ou le paiement de la commande). Les écritures sans
+client sont totalisées à part, pour que les totaux égalent le solde de chaque compte. La page **Encaissements**
+(`CollectionsReport`) donne les paiements et remboursements par jour (date réelle du paiement) et par mode ; le net,
+arrondi au comptant compris, égale le mouvement du compte du mode. Les deux pages suivent la portée magasin
+(ADR 0013) et s'exportent en CSV.
+
 ## Conséquences
 
 **Positives**

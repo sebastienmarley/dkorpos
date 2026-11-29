@@ -39,10 +39,14 @@ it('ouvre au superviseur d\'inventaire seulement l\'onglet des zones et emplacem
     $this->actingAs(User::factory()->withRole('manager')->create(['store_id' => $store->id]));
 
     $this->get(route('stores.index'))->assertForbidden();
-    $this->get(route('stores.show', $store))->assertOk()->assertSee('Zones et emplacements')->assertDontSee('Comptabilité');
+    $this->get(route('stores.show', $store))->assertOk()->assertSee('Zones et emplacements');
 
-    Livewire::test(Show::class, ['store' => $store])
-        ->assertSet('activeTab', 'locations')
+    $component = Livewire::test(Show::class, ['store' => $store])
+        ->assertSet('activeTab', 'locations');
+
+    expect(array_keys($component->instance()->getTabs()))->toBe(['locations']);
+
+    $component
         ->call('saveIdentification')
         ->assertForbidden();
 });

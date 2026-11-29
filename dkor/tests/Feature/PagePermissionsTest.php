@@ -12,6 +12,8 @@ dataset('pages', [
     'inventory.movements' => ['inventory.movements', 'inventory.view'],
     'accounting.invoices' => ['accounting.invoices', 'invoices.view'],
     'accounting.payables' => ['accounting.payables', 'supplier_payments.view'],
+    'accounting.receivables' => ['accounting.receivables', 'receivables.view'],
+    'accounting.collections' => ['accounting.collections', 'receivables.view'],
     'accounting.statements' => ['accounting.statements', 'ledger.view'],
     'accounting.journal' => ['accounting.journal', 'ledger.view'],
     'products.index' => ['products.index', 'products.view'],
