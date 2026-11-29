@@ -8,6 +8,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
+/**
+ * Devises et leur taux, onglet des paramètres comptables (App\Livewire\Accounting\Settings).
+ */
 class Currencies extends Component
 {
     public bool $showModal = false;
@@ -88,6 +91,6 @@ class Currencies extends Component
     {
         return view('livewire.accounting.currencies', [
             'currencies' => Currency::withCount('suppliers')->orderBy('is_archived')->orderBy('code')->get(),
-        ])->layout('layouts.app', ['title' => __('Devises')]);
+        ]);
     }
 }

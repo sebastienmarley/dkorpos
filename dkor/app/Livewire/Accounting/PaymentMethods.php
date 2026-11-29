@@ -11,6 +11,9 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
+/**
+ * Modes de paiement des clients et du marchand, onglet des paramètres comptables (App\Livewire\Accounting\Settings).
+ */
 class PaymentMethods extends Component
 {
     /** Types de compte qu'un mode marchand peut créditer : encaisse (actif) ou carte de crédit d'entreprise (passif). */
@@ -178,6 +181,6 @@ class PaymentMethods extends Component
             'cashAccounts' => LedgerAccount::query()->where('type', LedgerAccountType::Asset)->orderBy('code')->get(),
             'merchantMethods' => MerchantPaymentMethod::query()->with('ledgerAccount')->orderByDesc('is_active')->orderBy('name')->get(),
             'merchantAccounts' => $this->showMerchantModal ? LedgerAccount::query()->whereIn('type', self::MERCHANT_ACCOUNT_TYPES)->orderBy('code')->get() : collect(),
-        ])->layout('layouts.app', ['title' => __('Modes de paiement')]);
+        ]);
     }
 }

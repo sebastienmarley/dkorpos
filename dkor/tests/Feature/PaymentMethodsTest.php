@@ -71,7 +71,7 @@ it('refuse l\'accès sans permission', function () {
     Role::create(['name' => 'visiteur', 'label' => 'Visiteur', 'level' => 0, 'guard_name' => 'web']);
     $this->actingAs(User::factory()->withRole('visiteur')->create());
 
-    $this->get(route('accounting.payment-methods'))->assertForbidden();
+    $this->get(route('accounting.settings', ['tab' => 'payment-methods']))->assertForbidden();
 
     Livewire::test(PaymentMethods::class)->call('openCreate')->assertForbidden();
 });

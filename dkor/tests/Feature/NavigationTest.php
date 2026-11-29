@@ -53,6 +53,29 @@ it('masque les sections sans page permise', function () {
     expect($headings)->toBe([null, 'Comptabilité']);
 });
 
+it('sépare les groupes de la comptabilité, sans séparateur pour un groupe masqué', function (array $permissions, array $expected) {
+    $user = User::factory()->withRole('visiteur')->create();
+    $user->givePermissionTo($permissions);
+
+    $section = collect(app(Navigation::class)->sections($user))->firstWhere('heading', 'Comptabilité');
+
+    expect(array_column($section['items'], 'separated', 'route'))->toBe($expected);
+})->with([
+    'tous les groupes' => [['invoices.view', 'ledger.view', 'payroll.view'], [
+        'accounting.invoices' => false,
+        'accounting.ledger' => true,
+        'accounting.journal' => false,
+        'accounting.statements' => false,
+        'accounting.payroll' => true,
+    ]],
+    'sans le groupe fournisseurs' => [['ledger.view', 'taxes.view'], [
+        'accounting.ledger' => false,
+        'accounting.journal' => false,
+        'accounting.statements' => false,
+        'accounting.settings' => true,
+    ]],
+]);
+
 it('garde l\'accueil et trois pages prioritaires dans les onglets mobiles', function () {
     $user = User::factory()->withRole('visiteur')->create();
     $user->givePermissionTo(['customers.view', 'customer_orders.view', 'deliveries.handle', 'receptions.view', 'products.view']);
