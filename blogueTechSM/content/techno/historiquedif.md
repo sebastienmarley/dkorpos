@@ -26,6 +26,9 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 
 **Résolution :** réécriture du workflow GitHub Actions, réorganisation des dossiers ([`a7defa9`](https://github.com/sebastienmarley/dkorpos/commit/a7defa9)), puis une génération à neuf du site avec le thème ([`2f4c8a8`](https://github.com/sebastienmarley/dkorpos/commit/2f4c8a8)). La première page est en ligne le 22 septembre.
 
+**Commentaires :**.  
+La première semaine a été la plus pénible de toute, je ne comprenais pas ce que je faisais, je ne prétends pas être beaucoup plus expert, mais quelle catastrophe, j'ai détesté mon expérience, la documentation HuGo est atroce et de leur propre aveux n'était pas à jour. Mon inexpérience et ma méconnaissance de l'IA m'ont explosé en pleine face, aujourd'hui j'aurais débuté par me faire expliquer par Claude comment ça fonctionne et assurément je n'aurais pas perdu un weekend pour construire un journal de bord et déposer un Laravel new sur GitHub. Bref, j'y ai mis une semaine et ce que j'ai soumis a été écarté complètement depuis, puisque j'ai refait 2 autre laravel new pour obtenir la base de mon projet et j'ai reconstruit mon site Hugo via le Issue #147 sur le commit ([`0576d0c`](https://github.com/sebastienmarley/dkorpos/commit/0576d0c)) le 8 novembre. 
+
 ### 2. L'IA qui réécrit mes textes
 - **Date :** 22 septembre 2026
 - **Commits :** [`ff81acd`](https://github.com/sebastienmarley/dkorpos/commit/ff81acd), [`3a005dd`](https://github.com/sebastienmarley/dkorpos/commit/3a005dd) (« rewrite de mon texte que l'IA a réécrit sans demander »)
@@ -52,6 +55,9 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 **Problème :** dans l'index des usagers, tout était aligné à droite et l'ordre des éléments était inversé : le nom de l'usager se retrouvait complètement à droite. L'IA soutenait dur comme fer qu'il suffisait de vider les caches et les vues.
 
 **Résolution :** la cause était dans le code. Un attribut `dir="rtl"` de Flux, suggéré au tout début pour placer la navigation à droite, ordonnait toute la page à partir de la droite. Il a été retiré.
+
+**Commentaires :** j'avais oublié celui là, mais je me souviens que j'étais vraiment fâché contre mon outil, c'était un va-et-vient et je ne trouvais pas par moi-même la ligne de code qui forçait l'alignement à droite. Si j'arrive à répéter les boucles et les chemins de backend, les termes de frontend m'étaient complètement étrangés à ce moment là. Je ne passerais pas trente minutes sur ça maintenant. 
+
 
 ### 5. Oublier le pull après un merge
 - **Date :** 26 septembre 2026, puis de nouveau le 25 octobre
@@ -109,6 +115,8 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 
 **Résolution :** passage dans le `show/{id}` dès la création d'une commande, avec énormément de déplacements de code, et création du composant `customerSearch` pour réutiliser la recherche de client partout.
 
+**Commentaires :** exemple parfait d'une tempête évitée, encore une fois un mélange de méconnaissance, mais de réactivité de ma part. J'ai réalisé promptement que je m'en allais dans le mur après avoir dormi la dessus. C'est un autre cas où croire que l'IA peut tout faire seule mène à des erreurs de parcours, je me questionnais sur tout et je doutais de tout, alors j'ai pu empêché ces situations qui m'aurait coûté beaucoup.
+
 ### 11. Une recherche de client copiée au lieu d'un composant
 - **Date :** 8 octobre 2026
 - **Commits :** [`08098c9`](https://github.com/sebastienmarley/dkorpos/commit/08098c9), [`cee4ba5`](https://github.com/sebastienmarley/dkorpos/commit/cee4ba5)
@@ -163,6 +171,8 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 
 **Résolution :** un cast `money` créé avec `make:cast`, et tous les montants stockés en entiers dans la BD. Le chantier s'est fait en 7 étapes : produits, ventes, facturation, fournisseurs, commandes client, paie, puis les derniers coûts épars, avec la migration de toutes les tables concernées.
 
+**Commentaires :** un autre problème auquel je me suis attaqué en amont, cette fois c'est mon expérience de travail qui m'a mis la puce à l'oreille. Je me souvenais qu'un calcul de réel était plus imprécis qu'un calcul sur un entier, j'ai donc forcé le money:cast. J'avais passé au travers du même processus, mais beaucoup plus tard avec mon employeur, ça ne s'était pas aussi bien passé, car nous étions pas mal plus loin dans notre développement. Dans le cas de mon projet, le plus dangereux était d'oublier, d'écarter ou d'inclure une fonction qu'il ne fallait pas. Cela a tout de même pris une journée de code pour en venir à bout. 
+
 ### 17. Un modèle d'horaire mal conçu
 - **Date :** 15 octobre 2026
 - **Commits :** [`3213789`](https://github.com/sebastienmarley/dkorpos/commit/3213789), [`b24ad22`](https://github.com/sebastienmarley/dkorpos/commit/b24ad22), [`ef11c48`](https://github.com/sebastienmarley/dkorpos/commit/ef11c48), fusionnés par la [PR #81](https://github.com/sebastienmarley/dkorpos/pull/81)
@@ -189,6 +199,8 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 **Problème :** échec du build du blogue, signalé par courriel juste avant de me coucher. Dans une date, j'avais tapé un `*` au lieu d'un `-`, une faute que je fais souvent sur le clavier Mac.
 
 **Résolution :** correction de la date et nouveau déploiement.
+
+**Commentaire :** C'est un petit rien, mais j'ai fait cela le soir même ou j'ai remis mon deuxième jalon, un fait cocasse, mais une belle leçon pour mes commits subséquents. 
 
 ### 20. Le multi-magasin ajouté après coup
 - **Date :** 24 octobre 2026
@@ -466,6 +478,8 @@ Tout dépendait de si l'autovacuum passait avant le test du seeder.
 
 **Résolution :** les statuts « remboursée » et « annulée » sont ajoutés à l'enum.
 
+**Commentaire :** c'était une résolution simple et rapide, mais voilà un bogue de fonctionnement que le DemoDataSeeder m'a permis de déceler en me fournissant 90 jours de données. J'ai rapidement remarqué que ça ne faisait pas de sens.
+
 ### 47. Les `wire:key` manquants
 - **Date :** 15 novembre 2026
 - **Commit :** [`b452441`](https://github.com/sebastienmarley/dkorpos/commit/b452441)
@@ -485,12 +499,14 @@ Tout dépendait de si l'autovacuum passait avant le test du seeder.
 2. `one-time-code` est ajouté pour la même raison.
 3. Claude pointe la cloche de notification et son `wire:poll`. Je conteste : le poll ne roule qu'une fois par minute.
 
-**Résolution :** « Vous avez raison », puis la vraie cause, une boucle sans fin dans l'écran de verrouillage lui-même.
+**Résolution :** j'ai eu droit à « Vous avez raison », puis la vraie cause, une boucle sans fin dans l'écran de verrouillage lui-même.
 - L'événement `close` du dialogue arrive après coup, quand `showLock()` l'a souvent déjà rouvert.
 - Chaque `close` relançait donc `showLock()`, qui refermait et rouvrait le dialogue, reprenait le focus et remettait le curseur au début.
 - Le correctif ajoute un test `! $el.open`, ne touche plus au dialogue si le focus est déjà dedans, et place le curseur à la fin du NIP.
 
 Jamais je n'aurais trouvé ça en lisant le code.
+
+**Commentaires :** Quel saga que ce verrou de session, si l'IA le décline en 3 épisodes dans cette liste de problèmes, c'est aisément le bogue de code qui m'a le plus enragé. Une situation aléatoire, qui ne s'était jamais produite auparavant et qui m'a vraiment rendu fou. Je n'arrivais pas à comprendre le pourquoi du comment, l'IA me proposait des solutions de plus en plus grotesques et je ne voyais pas le bout, surtout que chaque résolution me permettait d'entrer le NIP et de poursuivre. Lorsque la conclusion de l'IA fut de me dire que c'était un heartbeat qui se passe une fois au 60sec. qui devait me "voler" mon focus, c'était la fin. J'ai défié la réponse instantanément et au bout d'une journée à expérimenter ce bogue fantôme, victoire ! Enfin, j'espère, mais je n'ai pas eu de problème depuis, je serais curieux de voir et me faire expliquer quelle méthode de résolution de bogue aurait été la plus efficace pour identifier et corriger. Mais bon, ma prochaine étape était de réécrire complètement le code du verrou de session, heureusement je ne me suis pas rendu là. Cependant, si ça réarrivait, je ne crois pas que j'aurais dépassé 2 fix, à la solution farfelu j'exigerais une réécriture. Surtout que ce n'est pas un composant crucial, j'aurais pu me faire une branche neuve et tester, c'est ce que j'ai fait avec produit 2.0.  
 
 ### 49. Le journal d'inventaire qui charge tout
 - **Date :** 21 novembre 2026

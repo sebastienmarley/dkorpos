@@ -1,7 +1,7 @@
 ---
 title: "Réflexion semaine 10"
 date: 2026-11-23
-draft: true
+draft: false
 description: "."
 categories:
   - "Project"

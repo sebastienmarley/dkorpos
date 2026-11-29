@@ -1,7 +1,7 @@
 ---
 title: "Itération 5 - semaine 1"
 date: 2026-11-23
-draft: true
+draft: false
 description: "Préparation jalon 4"
 categories:
   - "Projet"
