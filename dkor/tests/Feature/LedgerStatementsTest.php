@@ -95,6 +95,7 @@ it('donne une balance équilibrée par compte et le grand livre d\'un compte ave
             && $balance->firstWhere('account.id', $supplies->id)['debit']->cents() === 1250
             && $balance->firstWhere('account.id', $supplies->id)['closing']->cents() === 1750)
         ->assertViewHas('totals', fn (array $totals): bool => $totals['debit']->equals($totals['credit']) && $totals['debit']->cents() === 1250)
+        ->assertSeeHtml('$wire.showAccount('.$supplies->id.')')
         ->call('showAccount', $supplies->id)
         ->assertSet('tab', 'account')
         ->assertViewHas('accountLedger', fn (array $ledger): bool => $ledger['opening']->cents() === 500
