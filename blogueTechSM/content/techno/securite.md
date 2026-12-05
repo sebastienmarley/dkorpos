@@ -19,3 +19,6 @@ Chaque employé occupe une position dans la compagnie, mais la position ne dicte
 
 ## Qui voit quoi
 Pour résoudre ce problème, je crois que cacher et barrer l'accès au module sans une permission est la meilleure solution. En utilisant le package spatie/laravel-permission je viens protéger les modules avec des accès pré-établi, mais je laisse la chance d'ajouter des permissions dans la gestion de l'usager, car les employés portent souvent plusieurs chapeau et si parfois une troisième clé n'est qu'un vendeur amélioré, d'autre fois c'est un atout qui fait de la comptabilité en partie ou même de la réception. Donc, ça permet d'attribuer des permissions rapidement un genre de groupe de permissions, mais ça laisse le loisir d'augmenter un rôle au besoin. J'ai intégré un bouton pour ajouter des permissions, l'idée et qu'une fois déployé, je ne sais pas si je peux facilement ajouter les permissions à la BD du "live". 
+
+## Et les données des clients ?
+Doivent être minimales, le strict nécessaire pour identifier le client et le rejoindre. Doivent respecter la Loi sur la protection des renseignements personnels dans le secteur privé et la loi 25. Il faudra intégrer une notion de vente sans client pour ceux qui ne veulent pas s'enregistrer, qui sera limitée à ce qui est disponible sur place.
