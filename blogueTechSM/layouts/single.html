@@ -53,8 +53,14 @@
     </details>
     {{- end }}
 
+    {{- /* Transforme les mentions « #123 » en liens vers l'Issue GitHub.
+         Les numéros qui terminent déjà le texte d'un lien (ex. [PR #9](…))
+         sont d'abord protégés pour ne pas créer de lien imbriqué. */}}
+    {{- $issuesURL := printf "%s/issues/" (strings.TrimSuffix "/" site.Params.repoURL) }}
+    {{- $content := .Content | replaceRE `([\s(])#(\d+)</a>` "${1}&#35;${2}</a>" }}
+    {{- $content = $content | replaceRE `(^|[\s(])#(\d+)\b` (printf `${1}<a href="%s${2}">#${2}</a>` $issuesURL) }}
     <div class="prose" id="content">
-      {{ .Content }}
+      {{ $content | safeHTML }}
     </div>
 
     <nav class="pager" aria-label="Entrée précédente et suivante">
