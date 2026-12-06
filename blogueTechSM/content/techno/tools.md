@@ -21,6 +21,8 @@ Voici l'inventaire des outils et des bibliothèques sur lesquels repose DKOR. Le
 | [SQLite](https://sqlite.org/) | — | Base de données locale de développement | Domaine public |
 | [Node.js](https://nodejs.org/) | 22 | Compilation des actifs front-end | MIT |
 
+L'un de mes premiers choix, soit de faire une application web basée sur PHP et Javascript repose sur le fait que je relis et débogue une application de ce genre depuis plus de 2 ans et l'ironie du sort veut que cette dernière soit lancée en live au même moment ou je remettrai le dernier jalon de mon projet. J'ai fait ce choix parce que je comprends bien la nomenclature, donc je suis en mesure de relire et ou de produire du code avec une certaine aisance. Je considérais que j'avais suffisament d'apprentissage sur les outils, les fonctionnements et l'élaboration du projet en soi, je ne voulais pas en plus apprendre un nouveau langage et ma connaissance de Python ou de C++ remontait à trop loin pour me sentir apte à faire de la révision de code. Ensuite, j'ai choisi PostgreSQL pour la scalabilité, après consultation et recherche, mais sur un projet réel déployé dans Laravel Cloud j'aurais reculé et choisi MySQL pour respecter certains aspect de la loi 25, dont l'évaluation des facteurs relatifs à la vie privée. 
+
 ## Framework et interface (dépendances Composer)
 
 | Paquet | Version | Rôle |
@@ -36,7 +38,7 @@ Voici l'inventaire des outils et des bibliothèques sur lesquels repose DKOR. Le
 | [laravel/tinker](https://github.com/laravel/tinker) | 3.0 | Console interactive (REPL) pour l'application |
 | [laravel/chisel](https://github.com/laravel/chisel) | 0.1 | Outil du gabarit de départ pour retirer le code inutilisé |
 
-> **Une exception :** [livewire/flux](https://fluxui.dev/) 2.20, la bibliothèque de composants d'interface (`flux:modal`, `flux:table`, `flux:toast`…), n'est **pas** open source. J'utilise la version gratuite, mais sa licence est propriétaire.
+> **Une exception :** [livewire/flux](https://fluxui.dev/) 2.20, la bibliothèque de composants d'interface (`flux:modal`, `flux:table`, `flux:toast`…), n'est **pas** open source. J'utilise la version gratuite, mais sa licence est propriétaire. Encore une fois pour la même raison que j'ai choisi la sainte trinité PHP, CSS, JS, j'ai fait le choix de Laravel et Livewire parce que c'est ce que je connaissais. Je connais les commandes php artisan... les plus pratique sans même réfléchir, je sais que fortify et spatie m'offrent une sécurité adéquate et je comprends ce que font les requêtes Eloquent, alors j'ai opté pour la "facilité" même si au final j'ai du lire des heures et des heures de doc les 3 premières semaines afin de mieux comprendre dans quoi je m'embarquais. Laravel me permettait aussi d'avoir un environnement de travail familier avec Herd et je pouvais facilement ramener mon VSCode comme au travail et me retrouver. La beauté c'est aussi l'intégration complète dans le framework de tous les outils et librairies, la plupart de ce dont j'ai eu besoin venait à la base avec Laravel, donc je n'ai pas eu à fouiller pour ajouter des dépendances. 
 
 ### Bibliothèques entraînées par le framework
 

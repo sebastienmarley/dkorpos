@@ -97,13 +97,16 @@ class DemoDataSeeder extends Seeder
     /** Produits par fournisseur de produits. */
     private const PRODUCTS_PER_SUPPLIER = 15;
 
-    private Store $headOffice;
+    protected Store $headOffice;
 
-    private Store $rimouski;
+    /** Entrepôt principal, qui tient tout le catalogue et expédie (Rimouski). */
+    protected Store $mainStore;
 
-    private Store $riviereDuLoup;
+    /** Second entrepôt, qui tient une partie du catalogue (Rivière-du-Loup). */
+    protected Store $secondStore;
 
-    private Store $montJoli;
+    /** Magasin sans stock, servi par l'entrepôt principal (Mont-Joli). */
+    protected Store $servedStore;
 
     /** @var list<Store> Magasins qui vendent. */
     private array $salesStores = [];
@@ -111,7 +114,7 @@ class DemoDataSeeder extends Seeder
     /** @var list<Store> Magasins qui tiennent du stock (entrepôts). */
     private array $stockStores = [];
 
-    private User $admin;
+    protected User $admin;
 
     /** @var array<int, list<User>> Vendeurs, par magasin. */
     private array $salespeople = [];
@@ -167,7 +170,7 @@ class DemoDataSeeder extends Seeder
 
     public function run(): void
     {
-        $this->admin = User::query()->where('email', 'testadmin@dkor.ca')->first() ?? $this->seedBase();
+        $this->admin = $this->resolveAdmin();
         Auth::login($this->admin);
         $this->start = CarbonImmutable::today()->subDays(self::DAYS);
 
@@ -206,8 +209,13 @@ class DemoDataSeeder extends Seeder
         $this->command->getOutput()->write(Artisan::output());
     }
 
-    private function seedBase(): User
+    /** Administrateur qui pose les gestes de la démo : testadmin, créé par DatabaseSeeder au besoin. */
+    protected function resolveAdmin(): User
     {
+        if ($admin = User::query()->where('email', 'testadmin@dkor.ca')->first()) {
+            return $admin;
+        }
+
         $this->call(DatabaseSeeder::class);
 
         return User::query()->where('email', 'testadmin@dkor.ca')->firstOrFail();
@@ -263,23 +271,33 @@ class DemoDataSeeder extends Seeder
         $this->command->info($message);
     }
 
-    /**
-     * Le magasin principal créé par DatabaseSeeder devient le bureau chef virtuel ; les trois magasins qui vendent lui
-     * sont facturés.
-     */
+    /** Magasins, numéros de taxes et camions de livraison. */
     private function setUpStores(): void
     {
         $this->info('Magasins…');
+        $this->prepareStores();
+
+        $this->salesStores = [$this->mainStore, $this->secondStore, $this->servedStore];
+        $this->stockStores = [$this->mainStore, $this->secondStore];
+
+        foreach ([$this->headOffice, ...$this->salesStores] as $store) {
+            foreach (['TPS' => '123456789 RT0001', 'TVQ' => '1234567890 TQ0001'] as $tax => $number) {
+                StoreTaxRegistration::query()->firstOrCreate(['store_id' => $store->id, 'tax_name' => $tax], ['number' => $number]);
+            }
+        }
+
+        foreach ([[$this->mainStore, 'Camion 1'], [$this->mainStore, 'Camion 2'], [$this->secondStore, 'Camion '.strtoupper($this->storeCode($this->secondStore))], [$this->servedStore, 'Camion '.strtoupper($this->storeCode($this->servedStore))]] as [$store, $name]) {
+            DeliveryTruck::factory()->create(['store_id' => $store->id, 'name' => $name, 'capacity_per_period' => 3]);
+        }
+    }
+
+    /**
+     * Le magasin principal créé par DatabaseSeeder devient le bureau chef virtuel ; les trois magasins qui vendent
+     * (Rimouski, Rivière-du-Loup et Mont-Joli) sont créés et lui sont facturés.
+     */
+    protected function prepareStores(): void
+    {
         $officeHours = $this->openingHours(['monday', 'tuesday', 'wednesday', 'thursday', 'friday'], '08:30', '16:30');
-        $storeHours = fn (bool $openOnSunday): array => [
-            'monday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
-            'tuesday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
-            'wednesday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
-            'thursday' => ['open' => true, 'from' => '09:30', 'to' => '21:00'],
-            'friday' => ['open' => true, 'from' => '09:30', 'to' => '21:00'],
-            'saturday' => ['open' => true, 'from' => '09:30', 'to' => '17:00'],
-            'sunday' => ['open' => $openOnSunday, 'from' => '12:00', 'to' => '17:00'],
-        ];
 
         $this->headOffice = $this->admin->store ?? Store::query()->firstOrFail();
         $this->headOffice->update([
@@ -293,33 +311,38 @@ class DemoDataSeeder extends Seeder
 
         $common = ['cancellation_fee_percent' => 15, 'custom_deposit_percent' => 50, 'billing_store_id' => $this->headOffice->id];
 
-        $this->rimouski = Store::factory()->create([...$common, 'name' => 'DKOR Rimouski', 'phone' => '(418)555-0110', 'email' => 'rimouski@dkor.ca', ...$this->address('415', 'montée Industrielle-et-Commerciale', 'Rimouski', 'G5M1A5'), 'opening_hours' => $storeHours(true)]);
-        $this->rimouski->update(['shipping_warehouse_id' => $this->rimouski->id]);
+        $this->mainStore = Store::factory()->create([...$common, 'name' => 'DKOR Rimouski', 'phone' => '(418)555-0110', 'email' => 'rimouski@dkor.ca', ...$this->address('415', 'montée Industrielle-et-Commerciale', 'Rimouski', 'G5M1A5'), 'opening_hours' => $this->storeHours(true)]);
+        $this->mainStore->update(['shipping_warehouse_id' => $this->mainStore->id]);
 
-        $this->riviereDuLoup = Store::factory()->create([...$common, 'name' => 'DKOR Rivière-du-Loup', 'phone' => '(418)555-0120', 'email' => 'rdl@dkor.ca', ...$this->address('298', 'boulevard Armand-Thériault', 'Rivière-du-Loup', 'G5R4C2'), 'opening_hours' => $storeHours(false)]);
-        $this->riviereDuLoup->update(['shipping_warehouse_id' => $this->riviereDuLoup->id]);
+        $this->secondStore = Store::factory()->create([...$common, 'name' => 'DKOR Rivière-du-Loup', 'phone' => '(418)555-0120', 'email' => 'rdl@dkor.ca', ...$this->address('298', 'boulevard Armand-Thériault', 'Rivière-du-Loup', 'G5R4C2'), 'opening_hours' => $this->storeHours(false)]);
+        $this->secondStore->update(['shipping_warehouse_id' => $this->secondStore->id]);
 
-        $this->montJoli = Store::factory()->create([...$common, 'name' => 'DKOR Mont-Joli', 'phone' => '(418)555-0130', 'email' => 'montjoli@dkor.ca', ...$this->address('1500', 'boulevard Jacques-Cartier', 'Mont-Joli', 'G5H2W1'), 'opening_hours' => $storeHours(false), 'warehouse_store_id' => $this->rimouski->id, 'shipping_warehouse_id' => $this->rimouski->id]);
+        $this->servedStore = Store::factory()->create([...$common, 'name' => 'DKOR Mont-Joli', 'phone' => '(418)555-0130', 'email' => 'montjoli@dkor.ca', ...$this->address('1500', 'boulevard Jacques-Cartier', 'Mont-Joli', 'G5H2W1'), 'opening_hours' => $this->storeHours(false), 'warehouse_store_id' => $this->mainStore->id, 'shipping_warehouse_id' => $this->mainStore->id]);
+    }
 
-        $this->salesStores = [$this->rimouski, $this->riviereDuLoup, $this->montJoli];
-        $this->stockStores = [$this->rimouski, $this->riviereDuLoup];
-
-        foreach ([$this->headOffice, ...$this->salesStores] as $store) {
-            foreach (['TPS' => '123456789 RT0001', 'TVQ' => '1234567890 TQ0001'] as $tax => $number) {
-                StoreTaxRegistration::query()->firstOrCreate(['store_id' => $store->id, 'tax_name' => $tax], ['number' => $number]);
-            }
-        }
-
-        foreach ([[$this->rimouski, 'Camion 1'], [$this->rimouski, 'Camion 2'], [$this->riviereDuLoup, 'Camion RDL'], [$this->montJoli, 'Camion MJ']] as [$store, $name]) {
-            DeliveryTruck::factory()->create(['store_id' => $store->id, 'name' => $name, 'capacity_per_period' => 3]);
-        }
+    /**
+     * Heures d'un magasin qui vend : jusqu'à 21 h le jeudi et le vendredi, le dimanche après-midi s'il ouvre ce jour-là.
+     *
+     * @return array<string, array{open: bool, from: string, to: string}>
+     */
+    protected function storeHours(bool $openOnSunday): array
+    {
+        return [
+            'monday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
+            'tuesday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
+            'wednesday' => ['open' => true, 'from' => '09:30', 'to' => '17:30'],
+            'thursday' => ['open' => true, 'from' => '09:30', 'to' => '21:00'],
+            'friday' => ['open' => true, 'from' => '09:30', 'to' => '21:00'],
+            'saturday' => ['open' => true, 'from' => '09:30', 'to' => '17:00'],
+            'sunday' => ['open' => $openOnSunday, 'from' => '12:00', 'to' => '17:00'],
+        ];
     }
 
     /**
      * @param  list<string>  $openDays
      * @return array<string, array{open: bool, from: string, to: string}>
      */
-    private function openingHours(array $openDays, string $from, string $to): array
+    protected function openingHours(array $openDays, string $from, string $to): array
     {
         return collect(Store::DAYS)
             ->mapWithKeys(fn (string $day): array => [$day => ['open' => in_array($day, $openDays, true), 'from' => $from, 'to' => $to]])
@@ -327,7 +350,7 @@ class DemoDataSeeder extends Seeder
     }
 
     /** @return array<string, string> */
-    private function address(string $civic, string $street, string $city, string $postalCode, string $province = 'QC', string $country = 'CA'): array
+    protected function address(string $civic, string $street, string $city, string $postalCode, string $province = 'QC', string $country = 'CA'): array
     {
         return [
             'address_civic' => $civic,
@@ -339,8 +362,38 @@ class DemoDataSeeder extends Seeder
         ];
     }
 
+    /** Code court d'un magasin, pour le nom de ses camions et le courriel de ses employés. */
+    protected function storeCode(Store $store): string
+    {
+        return $store->is($this->servedStore) ? 'mj' : 'rdl';
+    }
+
+    protected function employeeEmailDomain(): string
+    {
+        return 'dkor.ca';
+    }
+
     /**
-     * Employés de chaque magasin (l'administrateur existe déjà), tous avec le mot de passe « password ». Les vendeurs
+     * Attributs de connexion de chaque employé de démo : le mot de passe « password » de la factory.
+     *
+     * @return array<string, mixed>
+     */
+    protected function employeeCredentials(): array
+    {
+        return [];
+    }
+
+    /** @return array{service: array<string, string>, carrier: array<string, string>} Installateur et transporteur de la région. */
+    protected function localSuppliers(): array
+    {
+        return [
+            'service' => ['name' => 'Installations Pro-Bas-Saint-Laurent', ...$this->address('55', 'rue Saint-Germain Ouest', 'Rimouski', 'G5L4B4')],
+            'carrier' => ['name' => 'Transport Purolator', ...$this->address('180', 'rue des Prairies', 'Rimouski', 'G5L9E4')],
+        ];
+    }
+
+    /**
+     * Employés de chaque magasin (l'administrateur existe déjà), avec le mot de passe d'employeeCredentials(). Les vendeurs
      * sont à commission et à primes.
      * Les livreurs travaillent du lundi au vendredi ; les autres ont des quarts aléatoires dans les heures d'ouverture
      * de leur magasin, pour tester les rendez-vous et la paie. Les horaires couvrent aussi les semaines à venir.
@@ -353,29 +406,29 @@ class DemoDataSeeder extends Seeder
             [$this->headOffice, 'accounting', 'Claire', 'Comptable', 'comptable'],
             [$this->headOffice, 'accounting', 'Hélène', 'Paradis', 'comptable2'],
 
-            [$this->rimouski, 'manager', 'Marie', 'Directrice', 'directeur'],
-            [$this->rimouski, 'salesman', 'Sophie', 'Vendeuse', 'vendeur'],
-            [$this->rimouski, 'salesman', 'Marc', 'Vendeur', 'vendeur2'],
-            [$this->rimouski, 'salesman', 'Julie', 'Tremblay', 'vendeur3'],
-            [$this->rimouski, 'design', 'Diane', 'Designer', 'designer'],
-            [$this->rimouski, 'delivery', 'Luc', 'Livreur', 'livreur'],
-            [$this->rimouski, 'delivery', 'Kevin', 'Gagnon', 'livreur2'],
-            [$this->rimouski, 'warehouse', 'Eric', 'Commis', 'entrepot'],
-            [$this->rimouski, 'thirdkey', 'Tom', 'Clef', 'troisiemecle'],
+            [$this->mainStore, 'manager', 'Marie', 'Directrice', 'directeur'],
+            [$this->mainStore, 'salesman', 'Sophie', 'Vendeuse', 'vendeur'],
+            [$this->mainStore, 'salesman', 'Marc', 'Vendeur', 'vendeur2'],
+            [$this->mainStore, 'salesman', 'Julie', 'Tremblay', 'vendeur3'],
+            [$this->mainStore, 'design', 'Diane', 'Designer', 'designer'],
+            [$this->mainStore, 'delivery', 'Luc', 'Livreur', 'livreur'],
+            [$this->mainStore, 'delivery', 'Kevin', 'Gagnon', 'livreur2'],
+            [$this->mainStore, 'warehouse', 'Eric', 'Commis', 'entrepot'],
+            [$this->mainStore, 'thirdkey', 'Tom', 'Clef', 'troisiemecle'],
 
-            [$this->riviereDuLoup, 'manager', 'Nathalie', 'Pelletier', 'directeur.rdl'],
-            [$this->riviereDuLoup, 'salesman', 'Alexandre', 'Dionne', 'vendeur.rdl'],
-            [$this->riviereDuLoup, 'salesman', 'Isabelle', 'Ouellet', 'vendeur2.rdl'],
-            [$this->riviereDuLoup, 'design', 'Mélanie', 'Bérubé', 'designer.rdl'],
-            [$this->riviereDuLoup, 'delivery', 'Patrick', 'Lévesque', 'livreur.rdl'],
-            [$this->riviereDuLoup, 'warehouse', 'Simon', 'Gagné', 'entrepot.rdl'],
-            [$this->riviereDuLoup, 'thirdkey', 'Chantal', 'Roy', 'troisiemecle.rdl'],
+            [$this->secondStore, 'manager', 'Nathalie', 'Pelletier', 'directeur.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'salesman', 'Alexandre', 'Dionne', 'vendeur.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'salesman', 'Isabelle', 'Ouellet', 'vendeur2.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'design', 'Mélanie', 'Bérubé', 'designer.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'delivery', 'Patrick', 'Lévesque', 'livreur.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'warehouse', 'Simon', 'Gagné', 'entrepot.'.$this->storeCode($this->secondStore)],
+            [$this->secondStore, 'thirdkey', 'Chantal', 'Roy', 'troisiemecle.'.$this->storeCode($this->secondStore)],
 
-            [$this->montJoli, 'manager', 'François', 'Côté', 'directeur.mj'],
-            [$this->montJoli, 'salesman', 'Émilie', 'Lavoie', 'vendeur.mj'],
-            [$this->montJoli, 'salesman', 'Jérôme', 'Bélanger', 'vendeur2.mj'],
-            [$this->montJoli, 'delivery', 'Mathieu', 'Caron', 'livreur.mj'],
-            [$this->montJoli, 'thirdkey', 'Annie', 'Dubé', 'troisiemecle.mj'],
+            [$this->servedStore, 'manager', 'François', 'Côté', 'directeur.'.$this->storeCode($this->servedStore)],
+            [$this->servedStore, 'salesman', 'Émilie', 'Lavoie', 'vendeur.'.$this->storeCode($this->servedStore)],
+            [$this->servedStore, 'salesman', 'Jérôme', 'Bélanger', 'vendeur2.'.$this->storeCode($this->servedStore)],
+            [$this->servedStore, 'delivery', 'Mathieu', 'Caron', 'livreur.'.$this->storeCode($this->servedStore)],
+            [$this->servedStore, 'thirdkey', 'Annie', 'Dubé', 'troisiemecle.'.$this->storeCode($this->servedStore)],
         ];
 
         foreach ($employees as [$store, $role, $firstname, $lastname, $emailName]) {
@@ -383,7 +436,8 @@ class DemoDataSeeder extends Seeder
                 'store_id' => $store->id,
                 'firstname' => $firstname,
                 'lastname' => $lastname,
-                'email' => $emailName.'@dkor.ca',
+                'email' => $emailName.'@'.$this->employeeEmailDomain(),
+                ...$this->employeeCredentials(),
                 'first_day' => $this->start->subMonths(fake()->numberBetween(4, 30))->toDateString(),
                 ...($role === 'salesman' ? ['has_commission' => true, 'commission_rate' => '3.00', 'has_bonus' => true, 'weekly_sales_target' => 3000, 'bonus_amount' => 25, 'bonus_step' => 500] : []),
             ]);
@@ -516,8 +570,8 @@ class DemoDataSeeder extends Seeder
         $applianceSupplierIds = $this->productSuppliers->slice(-2)->pluck('id')->all();
 
         $this->customSupplier = Supplier::factory()->create(['name' => 'Atelier Sur Mesure Gaspésie', 'type' => SupplierType::Product, 'custom_made' => true, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('148', 'boulevard Perron Est', 'New Richmond', 'G0C2B0')]);
-        $this->serviceSupplier = Supplier::factory()->create(['name' => 'Installations Pro-Bas-Saint-Laurent', 'type' => SupplierType::Service, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('55', 'rue Saint-Germain Ouest', 'Rimouski', 'G5L4B4')]);
-        $this->carrier = Supplier::factory()->create(['name' => 'Transport Purolator', 'type' => SupplierType::Shipping, 'base_multiplier' => 1, 'currency_id' => $cad->id, ...$this->address('180', 'rue des Prairies', 'Rimouski', 'G5L9E4')]);
+        $this->serviceSupplier = Supplier::factory()->create([...$this->localSuppliers()['service'], 'type' => SupplierType::Service, 'base_multiplier' => 1, 'currency_id' => $cad->id]);
+        $this->carrier = Supplier::factory()->create([...$this->localSuppliers()['carrier'], 'type' => SupplierType::Shipping, 'base_multiplier' => 1, 'currency_id' => $cad->id]);
 
         // Famille de produit => [département, catégorie, coût min., coût max., longueur, largeur, hauteur, poids].
         $families = [
@@ -554,7 +608,7 @@ class DemoDataSeeder extends Seeder
         $applianceFamilies = array_keys(array_filter($families, fn (array $family): bool => $family[0] === 'Électroménagers'));
         $furnitureFamilies = array_values(array_diff(array_keys($families), $applianceFamilies));
 
-        $this->carried = [$this->rimouski->id => [], $this->riviereDuLoup->id => []];
+        $this->carried = [$this->mainStore->id => [], $this->secondStore->id => []];
         $this->products = collect();
 
         foreach ($this->productSuppliers as $index => $supplier) {
@@ -577,10 +631,10 @@ class DemoDataSeeder extends Seeder
                 ]);
 
                 $this->products->put($product->id, $product);
-                $this->carried[$this->rimouski->id][] = $product->id;
+                $this->carried[$this->mainStore->id][] = $product->id;
 
                 if ($number % 3 !== 0) {
-                    $this->carried[$this->riviereDuLoup->id][] = $product->id;
+                    $this->carried[$this->secondStore->id][] = $product->id;
                 }
             }
         }
@@ -599,7 +653,7 @@ class DemoDataSeeder extends Seeder
     private function setUpLocations(): void
     {
         foreach ($this->stockStores as $store) {
-            $prefix = $store->is($this->rimouski) ? 'R' : 'L';
+            $prefix = $store->is($this->mainStore) ? 'R' : 'L';
             $warehouseLocations = [];
 
             $showroom = InventoryZone::factory()->create(['store_id' => $store->id, 'name' => 'Salle de montre', 'sort_order' => 1]);
@@ -623,16 +677,20 @@ class DemoDataSeeder extends Seeder
         }
     }
 
+    /** @return list<array{Store, string, string, int}> Magasin, ville de ses clients, début de leur code postal, nombre de clients. */
+    protected function customerCities(): array
+    {
+        return [
+            [$this->mainStore, 'Rimouski', 'G5L', 60],
+            [$this->secondStore, 'Rivière-du-Loup', 'G5R', 45],
+            [$this->servedStore, 'Mont-Joli', 'G5H', 45],
+        ];
+    }
+
     private function setUpCustomers(): void
     {
         $this->info('Clients…');
-        $cities = [
-            [$this->rimouski, 'Rimouski', 'G5L', 60],
-            [$this->riviereDuLoup, 'Rivière-du-Loup', 'G5R', 45],
-            [$this->montJoli, 'Mont-Joli', 'G5H', 45],
-        ];
-
-        foreach ($cities as [$store, $city, $prefix, $count]) {
+        foreach ($this->customerCities() as [$store, $city, $prefix, $count]) {
             $this->customers[$store->id] = collect(range(1, $count))->map(fn (): customer => customer::factory()->create([
                 'address_province' => 'QC',
                 'address_country' => 'CA',
@@ -679,7 +737,7 @@ class DemoDataSeeder extends Seeder
      */
     private function purchase(Store $store, Supplier $supplier, int $receiveAfter, ?int $invoiceAfter, string $discrepancy = 'none', float $freight = 0): void
     {
-        [$min, $max] = $store->is($this->rimouski) ? [5, 9] : [2, 4];
+        [$min, $max] = $store->is($this->mainStore) ? [5, 9] : [2, 4];
         $quantities = [];
 
         foreach ($this->products->where('supplier_id', $supplier->id)->whereIn('id', $this->carried[$store->id]) as $product) {
@@ -818,8 +876,8 @@ class DemoDataSeeder extends Seeder
                 }
 
                 $count = match (true) {
-                    $store->is($this->rimouski) => fake()->numberBetween(1, 2),
-                    $store->is($this->riviereDuLoup) => fake()->numberBetween(0, 2),
+                    $store->is($this->mainStore) => fake()->numberBetween(1, 2),
+                    $store->is($this->secondStore) => fake()->numberBetween(0, 2),
                     default => fake()->numberBetween(0, 1),
                 } + ($date->isSaturday() ? 1 : 0);
 
@@ -1204,7 +1262,7 @@ class DemoDataSeeder extends Seeder
     {
         foreach ([18, 24, 31, 38, 45, 52, 59, 66, 73, 80, 87, 89, 90] as $position => $day) {
             $this->at($day, function () use ($position): void {
-                [$from, $to] = $position % 4 === 3 ? [$this->riviereDuLoup, $this->rimouski] : [$this->rimouski, $this->riviereDuLoup];
+                [$from, $to] = $position % 4 === 3 ? [$this->secondStore, $this->mainStore] : [$this->mainStore, $this->secondStore];
                 $productId = InventoryStock::query()->where('store_id', $from->id)->where('quantity_in_stock', '>=', 3)->whereIn('product_id', $this->products->keys())->inRandomOrder()->value('product_id');
 
                 if ($productId === null) {
@@ -1230,10 +1288,10 @@ class DemoDataSeeder extends Seeder
     private function planAdjustments(): void
     {
         $adjustments = [
-            [30, $this->rimouski, InventoryAdjustmentReason::Breakage, false, 'Échappé au déchargement'],
-            [47, $this->riviereDuLoup, InventoryAdjustmentReason::StoreUse, false, 'Utilisé pour la vitrine'],
-            [62, $this->rimouski, InventoryAdjustmentReason::CountCorrection, true, 'Retrouvé dans l\'allée B'],
-            [75, $this->riviereDuLoup, InventoryAdjustmentReason::Theft, false, 'Disparu de la salle de montre'],
+            [30, $this->mainStore, InventoryAdjustmentReason::Breakage, false, 'Échappé au déchargement'],
+            [47, $this->secondStore, InventoryAdjustmentReason::StoreUse, false, 'Utilisé pour la vitrine'],
+            [62, $this->mainStore, InventoryAdjustmentReason::CountCorrection, true, 'Retrouvé dans l\'allée B'],
+            [75, $this->secondStore, InventoryAdjustmentReason::Theft, false, 'Disparu de la salle de montre'],
         ];
 
         foreach ($adjustments as [$day, $store, $reason, $isEntry, $note]) {
