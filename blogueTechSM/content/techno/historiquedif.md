@@ -13,7 +13,7 @@ tags:
 ## Préambule
 Ce billet recense, en ordre chronologique, les difficultés et les bogues rencontrés du 21 septembre au 22 novembre 2026. Il s'appuie sur l'historique git (407 commits), les Issues GitHub, mon journal, mes entrées de blogue et le billet [Difficultés rencontrées]({{< relref "techno/difficulte.md" >}}), qui raconte plusieurs de ces histoires plus en détail. Les liens mènent aux commits, aux Issues et aux PR du dépôt. Quand aucune Issue n'est reliée, c'est indiqué.
 ### Notes
-J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes descriptions de commit, etc. Pour les Issue non relié, c'est ce qui m'est reproché, je comprends un peu mieux maintenant, je croyais qu'une branche liée suffirait, mais bon j'ai appris, enfin je crois. Pour le reste je ne peux pas jurer qu'il s'agit de l'intégralité des problèmes, assurément certains ont été noyé au travers du développement sans jamais avoir un commit pour les répertorier, mais je crois que cela illustre bien le flow du projet.
+J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes descriptions de commit, etc. Pour les Issues non reliées, c'est ce qui m'est reproché; je comprends un peu mieux maintenant, je croyais qu'une branche liée suffirait, mais bon, j'ai appris, enfin je crois. Pour le reste, je ne peux pas jurer qu'il s'agit de l'intégralité des problèmes, assurément certains ont été noyés au travers du développement sans jamais avoir un commit pour les répertorier, mais je crois que cela illustre bien le flow du projet.
 
 ## Septembre 2026
 
@@ -26,8 +26,8 @@ J'ai fait ce recensement via Claude, qui reprend mes termes, mon journal, mes de
 
 **Résolution :** réécriture du workflow GitHub Actions, réorganisation des dossiers ([`a7defa9`](https://github.com/sebastienmarley/dkorpos/commit/a7defa9)), puis une génération à neuf du site avec le thème ([`2f4c8a8`](https://github.com/sebastienmarley/dkorpos/commit/2f4c8a8)). La première page est en ligne le 22 septembre.
 
-**Commentaires :**.  
-La première semaine a été la plus pénible de toute, je ne comprenais pas ce que je faisais, je ne prétends pas être beaucoup plus expert, mais quelle catastrophe, j'ai détesté mon expérience, la documentation HuGo est atroce et de leur propre aveux n'était pas à jour. Mon inexpérience et ma méconnaissance de l'IA m'ont explosé en pleine face, aujourd'hui j'aurais débuté par me faire expliquer par Claude comment ça fonctionne et assurément je n'aurais pas perdu un weekend pour construire un journal de bord et déposer un Laravel new sur GitHub. Bref, j'y ai mis une semaine et ce que j'ai soumis a été écarté complètement depuis, puisque j'ai refait 2 autre laravel new pour obtenir la base de mon projet et j'ai reconstruit mon site Hugo via le Issue #147 sur le commit ([`0576d0c`](https://github.com/sebastienmarley/dkorpos/commit/0576d0c)) le 8 novembre. 
+**Commentaires :**  
+La première semaine a été la plus pénible de toutes, je ne comprenais pas ce que je faisais, je ne prétends pas être beaucoup plus expert, mais quelle catastrophe, j'ai détesté mon expérience, la documentation Hugo est atroce et de leur propre aveu n'était pas à jour. Mon inexpérience et ma méconnaissance de l'IA m'ont explosé en pleine face; aujourd'hui, j'aurais débuté par me faire expliquer par Claude comment ça fonctionne et assurément je n'aurais pas perdu un weekend pour construire un journal de bord et déposer un Laravel new sur GitHub. Bref, j'y ai mis une semaine et ce que j'ai soumis a été écarté complètement depuis, puisque j'ai refait 2 autres laravel new pour obtenir la base de mon projet et j'ai reconstruit mon site Hugo via l'Issue #147 sur le commit ([`0576d0c`](https://github.com/sebastienmarley/dkorpos/commit/0576d0c)) le 8 novembre. 
 
 ### 2. L'IA qui réécrit mes textes
 - **Date :** 22 septembre 2026
@@ -56,7 +56,7 @@ La première semaine a été la plus pénible de toute, je ne comprenais pas ce 
 
 **Résolution :** la cause était dans le code. Un attribut `dir="rtl"` de Flux, suggéré au tout début pour placer la navigation à droite, ordonnait toute la page à partir de la droite. Il a été retiré.
 
-**Commentaires :** j'avais oublié celui là, mais je me souviens que j'étais vraiment fâché contre mon outil, c'était un va-et-vient et je ne trouvais pas par moi-même la ligne de code qui forçait l'alignement à droite. Si j'arrive à répéter les boucles et les chemins de backend, les termes de frontend m'étaient complètement étrangés à ce moment là. Je ne passerais pas trente minutes sur ça maintenant. 
+**Commentaires :** j'avais oublié celui-là, mais je me souviens que j'étais vraiment fâché contre mon outil, c'était un va-et-vient et je ne trouvais pas par moi-même la ligne de code qui forçait l'alignement à droite. Si j'arrive à répéter les boucles et les chemins de backend, les termes de frontend m'étaient complètement étrangers à ce moment-là. Je ne passerais pas trente minutes sur ça maintenant. 
 
 
 ### 5. Oublier le pull après un merge
@@ -115,7 +115,7 @@ La première semaine a été la plus pénible de toute, je ne comprenais pas ce 
 
 **Résolution :** passage dans le `show/{id}` dès la création d'une commande, avec énormément de déplacements de code, et création du composant `customerSearch` pour réutiliser la recherche de client partout.
 
-**Commentaires :** exemple parfait d'une tempête évitée, encore une fois un mélange de méconnaissance, mais de réactivité de ma part. J'ai réalisé promptement que je m'en allais dans le mur après avoir dormi la dessus. C'est un autre cas où croire que l'IA peut tout faire seule mène à des erreurs de parcours, je me questionnais sur tout et je doutais de tout, alors j'ai pu empêché ces situations qui m'aurait coûté beaucoup.
+**Commentaires :** exemple parfait d'une tempête évitée, encore une fois un mélange de méconnaissance, mais de réactivité de ma part. J'ai réalisé promptement que je m'en allais dans le mur après avoir dormi là-dessus. C'est un autre cas où croire que l'IA peut tout faire seule mène à des erreurs de parcours; je me questionnais sur tout et je doutais de tout, alors j'ai pu empêcher ces situations qui m'auraient coûté beaucoup.
 
 ### 11. Une recherche de client copiée au lieu d'un composant
 - **Date :** 8 octobre 2026
@@ -171,7 +171,7 @@ La première semaine a été la plus pénible de toute, je ne comprenais pas ce 
 
 **Résolution :** un cast `money` créé avec `make:cast`, et tous les montants stockés en entiers dans la BD. Le chantier s'est fait en 7 étapes : produits, ventes, facturation, fournisseurs, commandes client, paie, puis les derniers coûts épars, avec la migration de toutes les tables concernées.
 
-**Commentaires :** un autre problème auquel je me suis attaqué en amont, cette fois c'est mon expérience de travail qui m'a mis la puce à l'oreille. Je me souvenais qu'un calcul de réel était plus imprécis qu'un calcul sur un entier, j'ai donc forcé le money:cast. J'avais passé au travers du même processus, mais beaucoup plus tard avec mon employeur, ça ne s'était pas aussi bien passé, car nous étions pas mal plus loin dans notre développement. Dans le cas de mon projet, le plus dangereux était d'oublier, d'écarter ou d'inclure une fonction qu'il ne fallait pas. Cela a tout de même pris une journée de code pour en venir à bout. 
+**Commentaires :** un autre problème auquel je me suis attaqué en amont, cette fois, c'est mon expérience de travail qui m'a mis la puce à l'oreille. Je me souvenais qu'un calcul sur un réel était plus imprécis qu'un calcul sur un entier, j'ai donc forcé le money:cast. J'avais passé au travers du même processus, mais beaucoup plus tard avec mon employeur, ça ne s'était pas aussi bien passé, car nous étions pas mal plus loin dans notre développement. Dans le cas de mon projet, le plus dangereux était d'oublier, d'écarter ou d'inclure une fonction qu'il ne fallait pas. Cela a tout de même pris une journée de code pour en venir à bout. 
 
 ### 17. Un modèle d'horaire mal conçu
 - **Date :** 15 octobre 2026
@@ -506,7 +506,7 @@ Tout dépendait de si l'autovacuum passait avant le test du seeder.
 
 Jamais je n'aurais trouvé ça en lisant le code.
 
-**Commentaires :** Quel saga que ce verrou de session, si l'IA le décline en 3 épisodes dans cette liste de problèmes, c'est aisément le bogue de code qui m'a le plus enragé. Une situation aléatoire, qui ne s'était jamais produite auparavant et qui m'a vraiment rendu fou. Je n'arrivais pas à comprendre le pourquoi du comment, l'IA me proposait des solutions de plus en plus grotesques et je ne voyais pas le bout, surtout que chaque résolution me permettait d'entrer le NIP et de poursuivre. Lorsque la conclusion de l'IA fut de me dire que c'était un heartbeat qui se passe une fois au 60sec. qui devait me "voler" mon focus, c'était la fin. J'ai défié la réponse instantanément et au bout d'une journée à expérimenter ce bogue fantôme, victoire ! Enfin, j'espère, mais je n'ai pas eu de problème depuis, je serais curieux de voir et me faire expliquer quelle méthode de résolution de bogue aurait été la plus efficace pour identifier et corriger. Mais bon, ma prochaine étape était de réécrire complètement le code du verrou de session, heureusement je ne me suis pas rendu là. Cependant, si ça réarrivait, je ne crois pas que j'aurais dépassé 2 fix, à la solution farfelu j'exigerais une réécriture. Surtout que ce n'est pas un composant crucial, j'aurais pu me faire une branche neuve et tester, c'est ce que j'ai fait avec produit 2.0.  
+**Commentaires :** Quelle saga que ce verrou de session : si l'IA le décline en 3 épisodes dans cette liste de problèmes, c'est aisément le bogue de code qui m'a le plus enragé. Une situation aléatoire, qui ne s'était jamais produite auparavant et qui m'a vraiment rendu fou. Je n'arrivais pas à comprendre le pourquoi du comment, l'IA me proposait des solutions de plus en plus grotesques et je ne voyais pas le bout, surtout que chaque résolution me permettait d'entrer le NIP et de poursuivre. Lorsque la conclusion de l'IA fut de me dire que c'était un heartbeat qui se passe une fois aux 60 s qui devait me "voler" mon focus, c'était la fin. J'ai défié la réponse instantanément et au bout d'une journée à expérimenter ce bogue fantôme, victoire ! Enfin, j'espère, mais je n'ai pas eu de problème depuis; je serais curieux de voir et me faire expliquer quelle méthode de résolution de bogue aurait été la plus efficace pour identifier et corriger. Mais bon, ma prochaine étape était de réécrire complètement le code du verrou de session, heureusement, je ne me suis pas rendu là. Cependant, si ça réarrivait, je ne crois pas que j'aurais dépassé 2 fix, à la solution farfelue, j'exigerais une réécriture. Surtout que ce n'est pas un composant crucial, j'aurais pu me faire une branche neuve et tester, c'est ce que j'ai fait avec produit 2.0.  
 
 ### 49. Le journal d'inventaire qui charge tout
 - **Date :** 21 novembre 2026

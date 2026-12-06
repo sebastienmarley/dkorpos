@@ -6,6 +6,8 @@ enableRobotsTXT = true
 [params]
   description = 'Blogue technique et journal de projet.'
   author = 'Sébastien Marley'
+  # Dépôt GitHub du projet : les mentions « #123 » du contenu pointent vers ses Issues.
+  repoURL = 'https://github.com/sebastienmarley/dkorpos'
 
   # Libellés et descriptions des sections, utilisés par les gabarits
   # (les titres des fichiers _index.md restent intacts).
